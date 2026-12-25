@@ -81,6 +81,8 @@
         <Button Style="{StaticResource Action}" Margin="0" Height="36" Content="Расширения" Click="SelectSection"/>
       </UniformGrid>
       <DockPanel x:Name="PageTools" DockPanel.Dock="Top" Margin="0,0,0,12">
+        <Button x:Name="Import" DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Импорт" Click="ImportBookmarks"
+                ToolTip="Импортировать закладки Chrome или Edge из HTML или файла Bookmarks"/>
         <Button x:Name="Clear" DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Очистить историю" Click="ClearHistory"/>
         <Border Background="#1B2330" CornerRadius="7" Height="34">
           <DockPanel Margin="10,0">

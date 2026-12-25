@@ -84,6 +84,18 @@ internal sealed class BrowserLibrary
 
     internal bool IsBookmarked(string url) => Bookmarks.Any(entry => entry.Url == url);
 
+    internal int AddBookmarks(IEnumerable<(string Url, string Title)> pages)
+    {
+        var seen = Bookmarks.Select(row => row.Url).ToHashSet(StringComparer.Ordinal);
+        var additions = pages.Where(page => seen.Add(page.Url)).Select(page => Entry(page.Url, page.Title)).ToList();
+        if (additions.Count == 0) return 0;
+        Bookmarks.InsertRange(0, additions);
+        Save();
+        BookmarksChanged?.Invoke();
+        _window?.RefreshPages();
+        return additions.Count;
+    }
+
     internal bool ToggleBookmark(string url, string title)
     {
         if (Address.WebUri(url) == null) return false;

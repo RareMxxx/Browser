@@ -67,6 +67,7 @@ internal partial class LibraryWindow : Window
         }
         Query.Clear();
         PageTools.Visibility = section < 2 ? Visibility.Visible : Visibility.Collapsed;
+        Import.Visibility = section == 0 ? Visibility.Visible : Visibility.Collapsed;
         Clear.Visibility = section == 1 ? Visibility.Visible : Visibility.Collapsed;
         DownloadTools.Visibility = section == 2 ? Visibility.Visible : Visibility.Collapsed;
         ExtensionTools.Visibility = section == 3 ? Visibility.Visible : Visibility.Collapsed;
@@ -137,6 +138,34 @@ internal partial class LibraryWindow : Window
     {
         if (Confirm("Очистить историю посещений L1 Browser для всех профилей?"))
             _library.RemoveHistory(null);
+    }
+
+    private async void ImportBookmarks(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFileDialog
+        {
+            Title = "Закладки Chrome или Edge",
+            Filter = "Закладки (HTML, JSON, Bookmarks)|*.html;*.htm;*.json;Bookmarks|Все файлы|*.*"
+        };
+        if (picker.ShowDialog(this) != true) return;
+        Import.IsEnabled = false;
+        try
+        {
+            string file = picker.FileName;
+            var pages = await Task.Run(() => BrowserImport.Read(file));
+            if (!IsVisible) return;
+            int added = _library.AddBookmarks(pages);
+            if (_section == 0) Query.Clear();
+            string result = pages.Count == 0 ? "В файле нет закладок HTTP или HTTPS." :
+                added == 0 ? "Все закладки уже есть в библиотеке." : $"Добавлено закладок — {added}.";
+            MessageBox.Show(this, result, "Импорт закладок", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (InvalidDataException ex) { if (IsVisible) Error(ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
+        {
+            if (IsVisible) Error("Не удалось прочитать файл. Выберите экспорт закладок HTML или файл Bookmarks.");
+        }
+        finally { Import.IsEnabled = true; }
     }
 
     private void DownloadsChanged(object? sender, NotifyCollectionChangedEventArgs? args)
