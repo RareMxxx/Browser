@@ -1,0 +1,107 @@
+<Window x:Class="L1Browser.SettingsWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="734" Height="530" MinWidth="664" MinHeight="410" Title="Настройки L1 Browser"
+        Background="#11151D" Foreground="#EEF2F8" FontFamily="Segoe UI" FontSize="13"
+        WindowStyle="None" ShowInTaskbar="False" WindowStartupLocation="CenterOwner" PreviewKeyDown="KeyPressed">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="44" GlassFrameThickness="0" ResizeBorderThickness="5" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <Style x:Key="ControlButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Background" Value="#283140"/>
+      <Setter Property="Padding" Value="12,0"/>
+      <Setter Property="Height" Value="33"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#F2F5FB"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="0,0,0,16"/>
+      <EventSetter Event="Click" Handler="Option_Click"/>
+    </Style>
+    <Style x:Key="Note" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="#ABB6C9"/>
+      <Setter Property="LineHeight" Value="20"/>
+      <Setter Property="Margin" Value="0,0,0,16"/>
+    </Style>
+    <Style x:Key="Heading" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="19"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,0,0,18"/>
+    </Style>
+  </Window.Resources>
+  <Border BorderBrush="#39414D" BorderThickness="1">
+    <DockPanel>
+      <Grid DockPanel.Dock="Top" Height="50" Margin="20,0,8,0">
+        <TextBlock Text="Настройки" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+        <Button WindowChrome.IsHitTestVisibleInChrome="True" HorizontalAlignment="Right" ToolTip="Закрыть" Content="&#xE711;" Click="Close_Click"/>
+      </Grid>
+      <Border Width="184" Background="#171D27" Margin="10,0,0,10" CornerRadius="10">
+        <StackPanel x:Name="Sections" Margin="8">
+          <Button Style="{StaticResource ControlButton}" Click="Choose" Margin="0,0,0,5" Content="Интерфейс"/>
+          <Button Style="{StaticResource ControlButton}" Click="Choose" Margin="0,0,0,5" Content="Горячие клавиши"/>
+          <Button Style="{StaticResource ControlButton}" Click="Choose" Margin="0,0,0,5" Content="Резервная копия"/>
+          <Button Style="{StaticResource ControlButton}" Click="Choose" Margin="0,0,0,5" Content="Обновления"/>
+        </StackPanel>
+      </Border>
+      <DockPanel Margin="24,10,16,14">
+        <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,8" Foreground="{StaticResource Mint}" TextWrapping="Wrap"/>
+        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <Grid x:Name="Pages" Margin="0,0,12,0">
+            <StackPanel>
+              <TextBlock Text="Панели и вкладки" Style="{StaticResource Heading}"/>
+              <CheckBox x:Name="AutoHide" Content="Скрывать интерфейс до наведения на верхний край"/>
+              <CheckBox x:Name="HideAddresses" Content="Скрывать адресные строки"/>
+              <CheckBox x:Name="SideButtons" Content="Боковые кнопки мыши переключают рабочие вкладки"/>
+              <CheckBox x:Name="Sleep" Content="Усыплять скрытые панели через две минуты"/>
+              <CheckBox x:Name="Ads" Content="Блокировать рекламу"/>
+              <Border Height="1" Background="#303847" Margin="0,8,0,20"/>
+              <DockPanel>
+                <TextBlock x:Name="ThicknessLabel" DockPanel.Dock="Right" Foreground="{StaticResource Mint}" FontSize="14"/>
+                <TextBlock Text="Толщина разделителей" FontSize="14"/>
+              </DockPanel>
+              <Slider x:Name="Divider" Minimum="1" Maximum="16" IsSnapToTickEnabled="True" TickFrequency="1"
+                      Margin="0,12,0,16" ValueChanged="DividerChanged"/>
+              <TextBlock Style="{StaticResource Note}" Text="Параметры применяются сразу. Синхронную прокрутку и рабочие наборы можно настроить отдельно в меню сетки."/>
+            </StackPanel>
+            <StackPanel Visibility="Collapsed">
+              <TextBlock Text="Горячие клавиши" Style="{StaticResource Heading}"/>
+              <TextBlock Style="{StaticResource Note}" Text="Нажмите на сочетание справа и введите новое. Esc отменяет ввод."/>
+              <StackPanel x:Name="KeyRows"/>
+              <Button Style="{StaticResource ControlButton}" Content="Вернуть стандартные сочетания" HorizontalAlignment="Left"
+                      Click="ResetKeys" Margin="0,12,0,4"/>
+            </StackPanel>
+            <StackPanel Visibility="Collapsed">
+              <TextBlock Text="Резервная копия" Style="{StaticResource Heading}"/>
+              <TextBlock Style="{StaticResource Note}" Text="Сохраните вкладки, адреса, рабочие наборы, раскладки и настройки в JSON. В файле видны полные ссылки. Храните его в надёжном месте."/>
+              <TextBlock Style="{StaticResource Note}" Text="Закладки, история, файлы cookie, пароли и токен GitHub в копию не входят."/>
+              <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource ControlButton}" Click="Export" Content="Сохранить копию…"/>
+                <Button Style="{StaticResource ControlButton}" Click="Import" Content="Восстановить из файла…"/>
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Visibility="Collapsed">
+              <TextBlock x:Name="Version" Style="{StaticResource Heading}"/>
+              <TextBlock Style="{StaticResource Note}" Text="Для доступа к приватным релизам нужен токен GitHub только для RareMxxx/Browser с правом Contents на чтение. Токен защищён Windows и привязан к вашей учётной записи."/>
+              <TextBlock x:Name="TokenState" Margin="0,0,0,8" Foreground="{StaticResource Mint}"/>
+              <PasswordBox x:Name="Token" Padding="8,6" Background="#242D3B" Foreground="White" BorderBrush="#495367"
+                           MaxLength="512" AutomationProperties.Name="Токен GitHub"/>
+              <StackPanel Orientation="Horizontal" Margin="0,12,0,20">
+                <Button Style="{StaticResource ControlButton}" Click="SaveToken" Content="Сохранить токен"/>
+                <Button Style="{StaticResource ControlButton}" Click="ForgetToken" Content="Удалить токен"/>
+              </StackPanel>
+              <CheckBox x:Name="Updates" Content="Проверять обновления при запуске"/>
+              <Button x:Name="Check" Style="{StaticResource ControlButton}" Click="CheckUpdates" HorizontalAlignment="Left" Content="Проверить сейчас"/>
+              <TextBlock Style="{StaticResource Note}" Margin="0,12,0,0" Text="Установка начнётся только после подтверждения."/>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+      </DockPanel>
+    </DockPanel>
+  </Border>
+</Window>

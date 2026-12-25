@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../../Session.cs" Link="Session.cs" />
     <Compile Include="../../AdRules.cs" Link="AdRules.cs" />
+    <Compile Include="../../BrowserImport.cs" Link="BrowserImport.cs" />
   </ItemGroup>
 </Project>

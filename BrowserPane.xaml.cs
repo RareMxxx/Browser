@@ -19,27 +19,17 @@ public partial class BrowserPane : UserControl, IDisposable
     private readonly BrowserSession _session;
     private readonly BrowserLibrary _library;
     private int _index;
-    private PaneOptions Options => _state.Options[_index];
-    private WebView2? _view;
-    private AdBlock? _blocker;
+    private PaneOptions Options { get; }
+    private WebView2? _view => ActiveTab.View;
     private readonly DispatcherTimer _refresh = new();
     private bool _sleepRequested;
     private bool _expanded;
-    private bool _loading;
-    private bool _playing;
+    private bool _loading => ActiveTab.Loading;
+    private bool _playing => _tabs.Any(tab => tab.Playing);
     private bool _hidden;
     private bool _disposed;
     internal CoreWebView2? Core => _view?.CoreWebView2;
-    private string Url
-    {
-        get => _state.Urls[_index];
-        set
-        {
-            if (Url == value) return;
-            _state.Urls[_index] = value;
-            Changed?.Invoke();
-        }
-    }
+    private string Url { get => ActiveTab.State.Url; set => SetTabUrl(ActiveTab, value); }
 
     internal event Action? Changed;
     internal event Action<string, int>? OpenTab;
@@ -53,6 +43,9 @@ public partial class BrowserPane : UserControl, IDisposable
         _state = state;
         _session = session;
         _library = library;
+        _index = index;
+        Options = state.Options[index];
+        InitInner();
         _library.BookmarksChanged += UpdateButtons;
         SetPosition(index);
         _refresh.Tick += (_, _) =>
@@ -77,12 +70,16 @@ public partial class BrowserPane : UserControl, IDisposable
         if (Address.WebUri(url) is { } uri) Navigate(uri.AbsoluteUri, takeFocus: true);
     }
 
-    internal void RefreshAdBlock() => _blocker?.Refresh();
+    internal void RefreshAdBlock()
+    {
+        foreach (var tab in _tabs) tab.Blocker?.Refresh();
+    }
 
     internal void HideBar(bool hide)
     {
         _hidden = hide;
         Bar.Visibility = hide ? Visibility.Collapsed : Visibility.Visible;
+        InnerStrip.Visibility = !hide && _tabs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal void EditAddress()
@@ -93,6 +90,7 @@ public partial class BrowserPane : UserControl, IDisposable
             Search.SelectAll();
             return;
         }
+        if (_tabs.Count > 1) InnerStrip.Visibility = Visibility.Visible;
         Bar.Visibility = Visibility.Visible;
         Location.Focus();
         Location.SelectAll();
@@ -121,7 +119,7 @@ public partial class BrowserPane : UserControl, IDisposable
             Location.Text = Url;
             Location.ScrollToHome();
             UpdateButtons();
-            if (_hidden && !Bar.IsKeyboardFocusWithin) Bar.Visibility = Visibility.Collapsed;
+            if (_hidden && !Bar.IsKeyboardFocusWithin && !InnerStrip.IsKeyboardFocusWithin) HideBar(true);
         }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
@@ -160,7 +158,9 @@ public partial class BrowserPane : UserControl, IDisposable
         Start.Visibility = Visibility.Collapsed;
         Error.Visibility = Visibility.Collapsed;
         HideBar(_hidden);
-        var view = _view;
+        var tab = ActiveTab;
+        tab.ErrorText = null;
+        var view = tab.View;
         try
         {
             if (view == null)
@@ -171,7 +171,7 @@ public partial class BrowserPane : UserControl, IDisposable
                     AreBrowserExtensionsEnabled = true
                 };
                 if (Options.Profile != 0) creation.ProfileName = $"L1-{Options.Profile}";
-                view = _view = new WebView2
+                view = tab.View = new WebView2
                 {
                     CreationProperties = creation,
                     DefaultBackgroundColor = System.Drawing.Color.FromArgb(22, 27, 35),
@@ -180,26 +180,26 @@ public partial class BrowserPane : UserControl, IDisposable
                 Viewport.Children.Add(view);
                 view.GotFocus += (_, _) => Activated?.Invoke();
                 await view.EnsureCoreWebView2Async();
-                if (_view != view) return;
-                Configure(view, view.CoreWebView2);
+                if (tab.View != view) return;
+                Configure(tab, view, view.CoreWebView2);
             }
             // While the controller is starting, only the latest submitted address matters.
             if (view.CoreWebView2 is not { } core) return;
-            core.Navigate(Url);
-            if (Viewport.IsKeyboardFocused && IsVisible) view.Focus();
+            core.Navigate(tab.State.Url);
+            if (tab == ActiveTab && Viewport.IsKeyboardFocused && IsVisible) view.Focus();
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException or ArgumentException or
                                    IOException or UnauthorizedAccessException or DllNotFoundException or NotSupportedException)
         {
-            if (_view == view && !_disposed)
-                ShowError("Не удалось запустить WebView2. Проверьте установку среды и повторите попытку.", ex.Message);
+            if (tab.View == view && !_disposed)
+                ShowError(tab, "Не удалось запустить WebView2. Проверьте установку среды и повторите попытку.", ex.Message);
         }
     }
 
-    private void Configure(WebView2 view, CoreWebView2 core)
+    private void Configure(LiveTab tab, WebView2 view, CoreWebView2 core)
     {
         _library.Attach(core);
-        _blocker = new AdBlock(core, _session);
+        tab.Blocker = new AdBlock(core, _session);
         core.IsMuted = Options.Muted;
         view.ZoomFactor = Options.Zoom;
         view.ZoomFactorChanged += (_, _) =>
@@ -208,45 +208,76 @@ public partial class BrowserPane : UserControl, IDisposable
         };
         core.IsDocumentPlayingAudioChanged += (_, _) =>
         {
-            if (view != _view) return;
-            _playing = core.IsDocumentPlayingAudio;
+            if (view != tab.View) return;
+            tab.Playing = core.IsDocumentPlayingAudio;
             UpdateButtons();
-            if (_sleepRequested && !_playing) SetSleeping(true);
+            if (_sleepRequested && !tab.Playing) SetSleeping(true);
         };
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.IsWebMessageEnabled = false;
         core.Settings.AreHostObjectsAllowed = false;
         core.NavigationStarting += (_, e) =>
         {
+            if (_session.SideButtons && e.NavigationKind == CoreWebView2NavigationKind.BackOrForward && MainWindow.SideClickRecent)
+            {
+                e.Cancel = true;
+                return;
+            }
             if (Address.WebUri(e.Uri) == null)
             {
                 e.Cancel = true;
                 return;
             }
-            _loading = true;
-            _refresh.Stop();
-            Reload.Content = "\uE711";
-            Reload.ToolTip = "Остановить";
+            tab.Loading = true;
+            if (tab == ActiveTab)
+            {
+                _refresh.Stop();
+                UpdateNavigation();
+            }
         };
         core.NavigationCompleted += (_, e) =>
         {
-            if (view != _view) return;
-            _loading = false;
+            if (view != tab.View) return;
+            tab.Loading = false;
             if (Math.Abs(view.ZoomFactor - Options.Zoom) > 0.001) view.ZoomFactor = Options.Zoom;
-            Reload.Content = "\uE72C";
-            Reload.ToolTip = "Обновить (F5)";
             if (e.IsSuccess && Address.WebUri(core.Source) is { } uri)
+            {
                 _library.Visit(uri.AbsoluteUri, core.DocumentTitle);
+                RestorePosition(tab);
+            }
+            if (tab == ActiveTab)
+            {
+                UpdateNavigation();
+                PageReady?.Invoke();
+                ScheduleReload();
+            }
             if (_sleepRequested) SetSleeping(true);
-            else ScheduleReload();
         };
         core.SourceChanged += (_, _) =>
         {
-            if (view != _view) return;
+            if (view != tab.View) return;
             if (Address.WebUri(core.Source) is not { } uri) return;
-            Url = uri.AbsoluteUri;
+            SetTabUrl(tab, uri.AbsoluteUri);
+            if (tab != ActiveTab) return;
             if (!Location.IsKeyboardFocused) Location.Text = Url;
             UpdateButtons();
+        };
+        core.DocumentTitleChanged += (_, _) =>
+        {
+            if (view != tab.View) return;
+            string title = core.DocumentTitle;
+            tab.State.Title = title[..Math.Min(180, title.Length)];
+            tab.UpdateCaption();
+            Changed?.Invoke();
+        };
+        core.ContextMenuRequested += (_, e) =>
+        {
+            if (view != _view) return;
+            try { AddLinkChoices(core, tab, e); }
+            catch (Exception ex) when (ex is COMException or InvalidOperationException or NotSupportedException)
+            {
+                // Fall back to the normal WebView menu if custom items are unavailable.
+            }
         };
         core.HistoryChanged += (_, _) =>
         {
@@ -257,11 +288,10 @@ public partial class BrowserPane : UserControl, IDisposable
         core.NewWindowRequested += (_, e) =>
         {
             e.Handled = true;
-            int profile = Options.Profile;
             if (e.IsUserInitiated && Address.WebUri(e.Uri) is { } uri)
                 Dispatcher.InvokeAsync(() =>
                 {
-                    if (!_disposed && view == _view) OpenTab?.Invoke(uri.AbsoluteUri, profile);
+                    if (!_disposed && view == tab.View) NewInner(uri.AbsoluteUri);
                 });
         };
         core.ProcessFailed += (_, e) =>
@@ -271,20 +301,32 @@ public partial class BrowserPane : UserControl, IDisposable
                 CoreWebView2ProcessFailedKind.RenderProcessExited)
                 Dispatcher.InvokeAsync(() =>
                 {
-                    if (!_disposed && _view == view)
-                        ShowError("Страница остановлена. Нажмите Enter, чтобы открыть снова.", failure.ToString());
+                    if (!_disposed && tab.View == view)
+                        ShowError(tab, "Страница остановлена. Нажмите Enter, чтобы открыть снова.", failure.ToString());
                 });
         };
+        if (tab == ActiveTab) PageReady?.Invoke();
     }
 
-    private void ShowError(string message, string details)
+    private void SetTabUrl(LiveTab tab, string url)
     {
-        ShowStart();
-        Search.Text = Url;
-        Error.Text = message;
-        Error.ToolTip = details;
-        Error.Visibility = Visibility.Visible;
-        if (IsVisible) Search.Focus();
+        if (tab == ActiveTab) _state.Urls[_index] = url;
+        if (tab.State.Url == url) return;
+        tab.State.Url = url;
+        tab.State.Title = "";
+        tab.State.ScrollX = tab.State.ScrollY = 0;
+        tab.RestorePosition = false;
+        tab.UpdateCaption();
+        Changed?.Invoke();
+    }
+
+    private void ShowError(LiveTab tab, string message, string details)
+    {
+        ReleaseView(tab);
+        tab.Draft = tab.State.Url;
+        tab.ErrorText = message;
+        tab.ErrorDetail = details;
+        if (tab == ActiveTab) DisplayCurrent(IsVisible);
     }
 
     private void Back_Click(object sender, RoutedEventArgs e) => _view?.GoBack();
@@ -299,43 +341,34 @@ public partial class BrowserPane : UserControl, IDisposable
 
     private void ClearPage()
     {
-        ShowStart();
+        ReleaseView(ActiveTab);
         Options.Pin = "";
         Options.RefreshSeconds = 0;
         Url = "";
-        Error.Visibility = Visibility.Collapsed;
-        Search.Clear();
-        Search.Focus();
-        UpdateButtons();
+        ActiveTab.Draft = "";
+        ActiveTab.ErrorText = null;
+        DisplayCurrent(true);
         Changed?.Invoke();
     }
 
-    private void ShowStart()
+    private void ReleaseView(LiveTab tab)
     {
-        ReleaseView();
-        Back.IsEnabled = Forward.IsEnabled = false;
-        Page.Visibility = Visibility.Collapsed;
-        Start.Visibility = Visibility.Visible;
-    }
-
-    private void ReleaseView()
-    {
-        _refresh.Stop();
-        _loading = _playing = false;
-        _blocker?.Dispose();
-        _blocker = null;
-        var previous = _view;
-        _view = null;
-        Viewport.Children.Clear();
-        previous?.Dispose();
-        Reload.Content = "\uE72C";
-        Reload.ToolTip = "Обновить (F5)";
+        if (tab == ActiveTab) _refresh.Stop();
+        tab.Loading = tab.Playing = false;
+        tab.Blocker?.Dispose();
+        tab.Blocker = null;
+        tab.LinkMenu = null;
+        if (tab.View is not { } previous) return;
+        tab.View = null;
+        Viewport.Children.Remove(previous);
+        previous.Dispose();
     }
 
     public void Dispose()
     {
         _disposed = true;
+        _position.Stop();
         _library.BookmarksChanged -= UpdateButtons;
-        ReleaseView();
+        foreach (var tab in _tabs) ReleaseView(tab);
     }
 }

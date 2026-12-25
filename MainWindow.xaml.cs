@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         Width = Math.Min(Width, SystemParameters.WorkArea.Width * .92);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height * .92);
         _session = BrowserSession.Load(_file);
+        Hotkey.Normalize(_session);
         _save.Tick += (_, _) => SaveNow();
         _edge.Tick += (_, _) => CheckEdge();
         foreach (var state in _session.Tabs)
@@ -48,6 +49,9 @@ public partial class MainWindow : Window
         }
         Tabs.SelectedIndex = _session.SelectedTab;
         UpdateBars();
+        _buttons.Tick += (_, _) => CheckButtons();
+        _buttons.IsEnabled = _session.SideButtons;
+        ContentRendered += CheckOnLaunch;
     }
 
     private string DefaultName()
@@ -65,16 +69,19 @@ public partial class MainWindow : Window
         UpdateDiagram();
     }
 
-    private void SaveNow()
+    private bool SaveNow()
     {
         _save.Stop();
-        SaveWarning.Visibility = _session.Save(_file) ? Visibility.Collapsed : Visibility.Visible;
+        bool saved = _session.Save(_file);
+        SaveWarning.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
+        return saved;
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _closing = true;
         _edge.Stop();
+        _buttons.Stop();
         SaveNow();
         foreach (var workspace in _loaded.Values) workspace.Dispose();
         base.OnClosed(e);
@@ -172,7 +179,11 @@ public partial class MainWindow : Window
     private void UpdateBars()
     {
         bool hidden = _session.HideAddresses;
-        Addresses.ToolTip = (hidden ? "Показать" : "Скрыть") + " адресные строки (Ctrl+Shift+L)";
+        Addresses.ToolTip = (hidden ? "Показать" : "Скрыть") + $" адресные строки ({ShortcutName("bars")})";
+        AddWorkspace.ToolTip = $"Новая вкладка ({ShortcutName("new")})";
+        Tabs.Tag = $"Закрыть вкладку ({ShortcutName("close")})";
+        RestorePane.ToolTip = $"Вернуть сетку ({ShortcutName("expand")})";
+        FullScreen.ToolTip = $"На весь экран ({ShortcutName("full")}) · Выход — Esc";
         Eye.Text = hidden ? "\uED1A" : "\uE7B3";
         Addresses.Background = hidden ? Brushes.Transparent : new SolidColorBrush(Color.FromRgb(34, 53, 53));
         Addresses.Foreground = hidden ? Brushes.LightGray : (Brush)FindResource("Mint");
@@ -199,7 +210,7 @@ public partial class MainWindow : Window
         }
         if ((inside && mouse.Y <= 94 + Frame.Margin.Top) || Mouse.Captured != null ||
             Keyboard.FocusedElement is TextBox || _menu?.IsOpen == true ||
-            Current.Panes.Any(p => p.Bar.IsMouseOver))
+            Current.Panes.Any(p => p.Bar.IsMouseOver || p.InnerStrip.IsMouseOver))
         {
             _hideAfter = DateTime.UtcNow.AddMilliseconds(600);
             return;
@@ -236,45 +247,77 @@ public partial class MainWindow : Window
         Frame.Margin = max && !_full ? SystemParameters.WindowResizeBorderThickness : new Thickness(0);
     }
 
-    private void Shortcut(object sender, KeyEventArgs e)
+    internal bool HandlePaneShortcut(BrowserPane pane, KeyEventArgs e)
     {
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
-        const ModifierKeys ctrl = ModifierKeys.Control;
-        const ModifierKeys shift = ModifierKeys.Shift;
-        Action? action = (Keyboard.Modifiers, key) switch
+        var mods = Keyboard.Modifiers;
+        Action? action = Hotkey.Match(_session, key, mods) switch
         {
-            (ctrl, Key.L) => () => Current.EditAddress(),
-            (ModifierKeys.Alt, >= Key.D1 and <= Key.D6) => () => Current.EditAddress(key - Key.D1),
-            (ModifierKeys.Alt, Key.F) => OpenMore,
-            (ctrl, Key.Enter) when e.OriginalSource is not TextBox => Current.ToggleFocus,
-            (ctrl, Key.D) => Current.Active.ToggleBookmark,
-            (ctrl, Key.H) => () => ShowLibrary(1),
-            (ctrl, Key.J) => () => ShowLibrary(2),
-            (ctrl | shift, Key.O) => () => ShowLibrary(0),
-            (ctrl | shift, Key.M) => Current.Active.ToggleMute,
-            (ctrl | shift, Key.P) => Current.Active.TogglePin,
-            (ctrl, Key.OemPlus or Key.Add) => () => Current.Active.Zoom(1),
-            (ctrl, Key.OemMinus or Key.Subtract) => () => Current.Active.Zoom(-1),
-            (ctrl, Key.D0 or Key.NumPad0) => () => Current.Active.Zoom(0),
-            (ctrl, Key.R) or (ModifierKeys.None, Key.F5) => Current.Active.ReloadPage,
-            (ctrl | shift, Key.A) => ToggleAutoHide,
-            (ctrl | shift, Key.L) => ToggleAddresses,
-            (ctrl, Key.T) => () => AddTab(),
-            (ctrl, Key.W) => () => CloseTab(_session.Tabs[_session.SelectedTab]),
-            (ctrl | shift, Key.T) => () => { if (_closed.TryPop(out var tab)) AddTab(restored: tab); },
-            (ctrl, Key.Tab) => () => Tabs.SelectedIndex = (Tabs.SelectedIndex + 1) % Tabs.Items.Count,
-            (ctrl | shift, Key.Tab) => () => Tabs.SelectedIndex = (Tabs.SelectedIndex + Tabs.Items.Count - 1) % Tabs.Items.Count,
-            (ModifierKeys.None, Key.F11) => ToggleFull,
-            (ModifierKeys.None, Key.Escape) when _full => ToggleFull,
-            (ModifierKeys.None, Key.Escape) when Current.IsExpanded && e.OriginalSource is not TextBox => Current.ToggleFocus,
-            _ => null
+            "inner" => () => pane.NewInner(),
+            "closeInner" => pane.CloseInner,
+            "prevInner" => () => pane.CycleInner(-1),
+            "nextInner" => () => pane.CycleInner(1),
+            "address" => pane.EditAddress,
+            "pin" => pane.TogglePin,
+            "mute" => pane.ToggleMute,
+            "bookmark" => pane.ToggleBookmark,
+            "reload" => pane.ReloadPage,
+            "shot" => () => BrowserUtilities.Screenshot(pane.Core),
+            _ => (mods, key) switch
+            {
+                (ModifierKeys.Control, Key.OemPlus or Key.Add) => () => pane.Zoom(1),
+                (ModifierKeys.Control, Key.OemMinus or Key.Subtract) => () => pane.Zoom(-1),
+                (ModifierKeys.Control, Key.D0 or Key.NumPad0) => () => pane.Zoom(0),
+                (ModifierKeys.None, Key.F5) => pane.ReloadPage,
+                _ => null
+            }
         };
-        if (action == null) return;
-        e.Handled = true;
-        // Avoid re-entering WebView2 while it dispatches a native accelerator.
-        if (!e.IsRepeat) Dispatcher.InvokeAsync(action);
+        return DispatchShortcut(e, action);
     }
 
+    private bool DispatchShortcut(KeyEventArgs e, Action? action)
+    {
+        if (action == null) return false;
+        e.Handled = true;
+        // Don't re-enter the controller while WebView2 dispatches a native accelerator.
+        if (!e.IsRepeat) Dispatcher.InvokeAsync(() => { if (!_closing) action(); });
+        return true;
+    }
+
+    private void CycleWorkspace(int offset) =>
+        Tabs.SelectedIndex = (Tabs.SelectedIndex + Tabs.Items.Count + offset) % Tabs.Items.Count;
+
+    private void Shortcut(object sender, KeyEventArgs e)
+    {
+        if (_closing || Tabs.SelectedIndex < 0 || HandlePaneShortcut(Current.Active, e)) return;
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var mods = Keyboard.Modifiers;
+        Action? action = Hotkey.Match(_session, key, mods) switch
+        {
+            "expand" when e.OriginalSource is not TextBox => Current.ToggleFocus,
+            "history" => () => ShowLibrary(1),
+            "downloads" => () => ShowLibrary(2),
+            "bookmarks" => () => ShowLibrary(0),
+            "hide" => ToggleAutoHide,
+            "bars" => ToggleAddresses,
+            "new" => () => AddTab(),
+            "close" => () => CloseTab(CurrentState),
+            "restore" => () => { if (_closed.TryPop(out var tab)) AddTab(restored: tab); },
+            "next" => () => CycleWorkspace(1),
+            "prev" => () => CycleWorkspace(-1),
+            "full" => ToggleFull,
+            "settings" => OpenSettings,
+            _ => (mods, key) switch
+            {
+                (ModifierKeys.Alt, >= Key.D1 and <= Key.D6) => () => Current.EditAddress(key - Key.D1),
+                (ModifierKeys.Alt, Key.F) => OpenMore,
+                (ModifierKeys.None, Key.Escape) when _full => ToggleFull,
+                (ModifierKeys.None, Key.Escape) when Current.IsExpanded && e.OriginalSource is not TextBox => Current.ToggleFocus,
+                _ => null
+            }
+        };
+        DispatchShortcut(e, action);
+    }
     private void Add_Click(object sender, RoutedEventArgs e) => AddTab();
     private void CloseTab_Click(object sender, RoutedEventArgs e) => CloseTab((WorkspaceState)((Button)sender).DataContext);
     private void Addresses_Click(object sender, RoutedEventArgs e) => ToggleAddresses();

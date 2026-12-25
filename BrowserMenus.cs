@@ -75,8 +75,27 @@ public partial class MainWindow
         equal.IsEnabled = state.Count > 1 && !state.Locked;
         menu.Items.Add(equal);
         menu.Items.Add(Item("Закрепить размеры", Current.ToggleLock, check: state.Locked));
+        menu.Items.Add(Item("Синхронная прокрутка", () =>
+        {
+            state.SyncScroll = !state.SyncScroll;
+            Current.RefreshSettings();
+            SaveSoon();
+        }, check: state.SyncScroll));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Сохранить раскладку…", SaveLayout, icon: "\uE74E"));
+        menu.Items.Add(Item("Сохранить раскладку…", () => SaveLayout(false), icon: "\uE74E"));
+        menu.Items.Add(Item("Сохранить набор с сайтами…", () => SaveLayout(true), icon: "\uE8B7"));
+        if (_session.Worksets.Count > 0)
+        {
+            var open = new MenuItem { Header = "Открыть набор в новой вкладке" };
+            var forget = new MenuItem { Header = "Удалить набор" };
+            foreach (var set in _session.Worksets)
+            {
+                open.Items.Add(Item(set.Name, () => AddTab(restored: set.Snapshot())));
+                forget.Items.Add(Item(set.Name, () => { _session.Worksets.Remove(set); SaveSoon(); }));
+            }
+            menu.Items.Add(open);
+            menu.Items.Add(forget);
+        }
         if (_session.Layouts.Count > 0)
         {
             var apply = new MenuItem { Header = "Мои раскладки" };
@@ -100,12 +119,12 @@ public partial class MainWindow
         ShowMenu(LayoutButton, menu);
     }
 
-    private void SaveLayout()
+    private void SaveLayout(bool includeSites)
     {
         var input = new TextBox { Text = CurrentState.Name, MaxLength = 36, Height = 34, Padding = new Thickness(8, 0, 8, 0),
                                   Background = new SolidColorBrush(Color.FromRgb(43, 51, 65)) };
         var panel = new StackPanel { Margin = new Thickness(18) };
-        panel.Children.Add(new TextBlock { Text = "Название раскладки", Margin = new Thickness(0, 0, 0, 8), FontSize = 14 });
+        panel.Children.Add(new TextBlock { Text = includeSites ? "Название рабочего набора" : "Название раскладки", Margin = new Thickness(0, 0, 0, 8), FontSize = 14 });
         panel.Children.Add(input);
         var button = new Button { IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0),
                                   MinWidth = 106, FontFamily = FontFamily, Foreground = (Brush)FindResource("Mint"),
@@ -113,11 +132,12 @@ public partial class MainWindow
         panel.Children.Add(button);
         var dialog = new Window
         {
-            Owner = this, Title = "Сохранить раскладку", Width = 350, SizeToContent = SizeToContent.Height,
+            Owner = this, Title = includeSites ? "Сохранить набор" : "Сохранить раскладку", Width = 350, SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Content = panel,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground
         };
-        LayoutPreset? Existing() => _session.Layouts.Find(p => p.Name.Equals(input.Text.Trim(), StringComparison.OrdinalIgnoreCase));
+        LayoutPreset? Existing() => (includeSites ? _session.Worksets.Cast<LayoutPreset>() : _session.Layouts)
+            .FirstOrDefault(p => p.Name.Equals(input.Text.Trim(), StringComparison.OrdinalIgnoreCase));
         void Update()
         {
             button.IsEnabled = !string.IsNullOrWhiteSpace(input.Text);
@@ -130,6 +150,15 @@ public partial class MainWindow
         button.Click += (_, _) => dialog.DialogResult = true;
         if (dialog.ShowDialog() != true) return;
         var preset = Existing();
+        if (includeSites)
+        {
+            var saved = CurrentState.Snapshot();
+            saved.Name = input.Text.Trim();
+            if (preset is WorkspaceState old) _session.Worksets.Remove(old);
+            _session.Worksets.Add(saved);
+            SaveSoon();
+            return;
+        }
         if (preset == null) _session.Layouts.Add(preset = new LayoutPreset { Name = input.Text.Trim() });
         preset.CopyLayout(CurrentState);
         SaveSoon();
@@ -148,12 +177,13 @@ public partial class MainWindow
             Caption.UpdateLayout();
         }
         var menu = new ContextMenu { MinWidth = 266 };
-        menu.Items.Add(Item("Закладки", () => ShowLibrary(0), "Ctrl+Shift+O", icon: "\uE734"));
-        menu.Items.Add(Item("История", () => ShowLibrary(1), "Ctrl+H", icon: "\uE81C"));
-        menu.Items.Add(Item("Загрузки", () => ShowLibrary(2), "Ctrl+J", icon: "\uE896"));
+        menu.Items.Add(Item("Закладки", () => ShowLibrary(0), ShortcutName("bookmarks"), icon: "\uE734"));
+        menu.Items.Add(Item("История", () => ShowLibrary(1), ShortcutName("history"), icon: "\uE81C"));
+        menu.Items.Add(Item("Загрузки", () => ShowLibrary(2), ShortcutName("downloads"), icon: "\uE896"));
         menu.Items.Add(Item("Расширения", () => ShowLibrary(3), icon: "\uEA86"));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Скрывать интерфейс", ToggleAutoHide, "Ctrl+Shift+A", _session.AutoHide));
+        menu.Items.Add(Item("Память панелей", () => BrowserUtilities.Monitor(MonitorSources), icon: "\uE9D9"));
+        menu.Items.Add(Item("Скрывать интерфейс", ToggleAutoHide, ShortcutName("hide"), _session.AutoHide));
         menu.Items.Add(Item("Усыплять скрытые панели", () =>
         {
             _session.SleepInactive = !_session.SleepInactive;
@@ -168,6 +198,8 @@ public partial class MainWindow
                 exceptions.Items.Add(Item(host, () => { _session.AllowedSites.Remove(host); SaveSoon(); }, "Убрать"));
             menu.Items.Add(exceptions);
         }
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Настройки", OpenSettings, ShortcutName("settings"), icon: "\uE713"));
         ShowMenu(More, menu);
     }
 

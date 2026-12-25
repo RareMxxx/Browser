@@ -8,6 +8,7 @@ namespace L1Browser;
 public partial class Workspace : UserControl, IDisposable
 {
     private readonly List<BrowserPane> _panes = [];
+    private readonly Dictionary<BrowserPane, Grid> _slots = [];
     private readonly WorkspaceState _state;
     private readonly BrowserSession _session;
     private readonly BrowserLibrary _library;
@@ -38,7 +39,12 @@ public partial class Workspace : UserControl, IDisposable
             if (_session.SleepInactive && !_disposed)
                 foreach (var pane in _panes.Where(p => !p.IsVisible)) pane.SetSleeping(true);
         };
-        IsVisibleChanged += (_, _) => RefreshSleep();
+        _scroll.Tick += SyncScrollTick;
+        IsVisibleChanged += (_, _) =>
+        {
+            RefreshSleep();
+            RefreshScroll();
+        };
         ArrangePanes();
     }
 
@@ -51,17 +57,26 @@ public partial class Workspace : UserControl, IDisposable
     private BrowserPane CreatePane(int index)
     {
         var pane = new BrowserPane(_state, index, _session, _library);
+        _slots.Add(pane, new Grid { Children = { pane } });
         pane.Changed += _changed;
         pane.OpenTab += _openTab;
         pane.Activated += () =>
         {
-            if (pane.IsVisible) _active = _panes.IndexOf(pane);
+            if (!pane.Detached && pane.IsVisible) _active = _panes.IndexOf(pane);
         };
         pane.FocusRequested += () =>
         {
+            if (_floating.TryGetValue(pane, out var host))
+            {
+                ToggleMaximize(host);
+                return;
+            }
             _active = _panes.IndexOf(pane);
             ToggleFocus();
         };
+        pane.DetachRequested += () => Dispatcher.InvokeAsync(() => ToggleDetach(pane));
+        pane.SendToPane += SendToPane;
+        pane.PageReady += InvalidateScroll;
         pane.DragRequested += () => BeginSwap(pane);
         pane.HideBar(_hidden);
         return pane;
@@ -72,16 +87,22 @@ public partial class Workspace : UserControl, IDisposable
         if (index is int target)
         {
             if (target < 0 || target >= _state.Count) return;
+            if (ActivateWindow(_panes[target]))
+            {
+                _panes[target].EditAddress();
+                return;
+            }
             _active = target;
             if (IsExpanded) ArrangePanes(updatePositions: false);
         }
+        else ActivateWindow(Active);
         Active.EditAddress();
     }
 
     internal void HideBars(bool hide)
     {
         _hidden = hide;
-        foreach (var pane in _panes) pane.HideBar(hide);
+        foreach (var pane in _panes.Where(p => !p.Detached)) pane.HideBar(hide);
     }
 
     internal void RefreshSleep()
@@ -91,7 +112,7 @@ public partial class Workspace : UserControl, IDisposable
         foreach (var pane in _panes)
         {
             // Parent IsVisibleChanged can run before WPF updates the descendants.
-            if (!_session.SleepInactive || (IsVisible && pane.Visibility == Visibility.Visible))
+            if (!_session.SleepInactive || pane.Detached || (IsVisible && _slots[pane].Visibility == Visibility.Visible))
                 pane.SetSleeping(false);
             else _sleep.Start();
         }
@@ -109,12 +130,14 @@ public partial class Workspace : UserControl, IDisposable
         IsExpanded = false;
         if (_active >= _state.Count) _active = 0;
         ArrangePanes();
+        foreach (var pane in _panes.Skip(_state.Count))
+            if (_floating.TryGetValue(pane, out var host)) host.Close();
         _changed();
     }
 
     internal void ToggleFocus()
     {
-        if (_state.Count == 1) return;
+        if (ActivateWindow(Active) || _state.Count == 1) return;
         IsExpanded = !IsExpanded;
         ArrangePanes(updatePositions: false);
         _changed();
@@ -137,21 +160,28 @@ public partial class Workspace : UserControl, IDisposable
         for (int i = 0; i < _panes.Count; i++)
         {
             var pane = _panes[i];
+            var slot = _slots[pane];
             bool visible = i < _state.Count && (!IsExpanded || i == _active);
-            pane.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            slot.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             if (!visible) continue;
             var column = _columns[ColumnOf(i)];
-            if (pane.Parent != column)
+            if (slot.Parent != column)
             {
-                (pane.Parent as Grid)?.Children.Remove(pane);
-                column.Children.Add(pane);
+                (slot.Parent as Grid)?.Children.Remove(slot);
+                column.Children.Add(slot);
             }
-            Grid.SetRow(pane, !IsExpanded && i >= ColumnCount ? 2 : 0);
+            Grid.SetRow(slot, !IsExpanded && i >= ColumnCount ? 2 : 0);
             if (updatePositions) pane.SetPosition(i);
-            pane.SetExpanded(IsExpanded);
+            if (!pane.Detached) pane.SetExpanded(IsExpanded);
         }
+        RefreshSettings();
+    }
+
+    internal void RefreshSettings()
+    {
         ApplySizes();
         RefreshSleep();
+        RefreshScroll();
     }
 
     private static GridLength Star(double value) => new(value, GridUnitType.Star);
@@ -165,32 +195,37 @@ public partial class Workspace : UserControl, IDisposable
         double[] widths = [first, 1 - first - third, third];
         double[] heights = [_state.LeftTopFraction,
             _state.Count == 6 ? _state.MiddleTopFraction : _state.RightTopFraction, _state.RightTopFraction];
+        int gap = Math.Clamp(_session.DividerSize, 1, 16);
 
         for (int c = 0; c < _columns.Length; c++)
         {
             bool visible = IsExpanded ? c == ColumnOf(_active) : c < ColumnCount;
             var col = Layout.ColumnDefinitions[c * 2];
-            col.MinWidth = visible ? 208 : 0;
+            col.MinWidth = visible ? 200 : 0;
             col.Width = visible ? Star(IsExpanded ? 1 : widths[c]) : new GridLength(0);
             bool split = visible && !IsExpanded && (_state.Count >= 4 || (_state.Count == 3 && c == 1));
             var rows = _columns[c].RowDefinitions;
             rows[0].MinHeight = rows[2].MinHeight = split ? 130 : 0;
             rows[0].Height = Star(split ? heights[c] : 1);
-            rows[1].Height = new GridLength(split ? 8 : 0);
+            rows[1].Height = new GridLength(split ? gap : 0);
             rows[2].Height = split ? Star(1 - heights[c]) : new GridLength(0);
-            SetDivider(_rowSplitters[c], split);
+            SetDivider(_rowSplitters[c], split, gap);
         }
 
-        SetDivider(ColumnA, !IsExpanded && ColumnCount > 1);
-        SetDivider(ColumnB, !IsExpanded && ColumnCount > 2);
-        Layout.ColumnDefinitions[1].Width = new GridLength(ColumnA.Visibility == Visibility.Visible ? 8 : 0);
-        Layout.ColumnDefinitions[3].Width = new GridLength(ColumnB.Visibility == Visibility.Visible ? 8 : 0);
+        SetDivider(ColumnA, !IsExpanded && ColumnCount > 1, gap);
+        SetDivider(ColumnB, !IsExpanded && ColumnCount > 2, gap);
+        Layout.ColumnDefinitions[1].Width = new GridLength(ColumnA.Visibility == Visibility.Visible ? gap : 0);
+        Layout.ColumnDefinitions[3].Width = new GridLength(ColumnB.Visibility == Visibility.Visible ? gap : 0);
     }
 
-    private void SetDivider(GridSplitter divider, bool visible)
+    private void SetDivider(GridSplitter divider, bool visible, int gap)
     {
         divider.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         divider.IsEnabled = !_state.Locked;
+        // Expand the transparent hit area without taking space from the pages.
+        double extra = _state.Locked ? 0 : Math.Min(0, (gap - 8) / 2.0);
+        divider.Margin = divider.ResizeDirection == GridResizeDirection.Columns
+            ? new Thickness(extra, 0, extra, 0) : new Thickness(0, extra, 0, extra);
     }
 
     private void ResizeFinished(object sender, RoutedEventArgs e)
@@ -250,12 +285,12 @@ public partial class Workspace : UserControl, IDisposable
     // Capture the mouse on the grip press and hit-test pane rectangles instead.
     private void BeginSwap(BrowserPane pane)
     {
-        if (IsExpanded || _state.Count == 1 || !CaptureMouse()) return;
+        if (pane.Detached || IsExpanded || _state.Count == 1 || !CaptureMouse()) return;
         _drag = _panes.IndexOf(pane);
         Cursor = Cursors.SizeAll;
     }
 
-    private int SwapTarget(MouseEventArgs e) => _panes.FindIndex(p => p.IsVisible &&
+    private int SwapTarget(MouseEventArgs e) => _panes.FindIndex(p => !p.Detached && p.IsVisible &&
         new Rect(p.RenderSize).Contains(e.GetPosition(p)));
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -283,8 +318,12 @@ public partial class Workspace : UserControl, IDisposable
 
         _state.Swap(from, to);
         (_panes[from], _panes[to]) = (_panes[to], _panes[from]);
+        // Reparenting fires visibility callbacks. Both panes must already point
+        // at their own options and selected inner tab before that happens.
+        _panes[from].SetPosition(from);
+        _panes[to].SetPosition(to);
         _active = to;
-        ArrangePanes();
+        ArrangePanes(updatePositions: false);
         _changed();
     }
 
@@ -301,6 +340,8 @@ public partial class Workspace : UserControl, IDisposable
     {
         _disposed = true;
         _sleep.Stop();
+        _scroll.Stop();
+        foreach (var window in _floating.Values.ToArray()) window.Close();
         if (_drag >= 0) ReleaseMouseCapture();
         foreach (var pane in _panes) pane.Dispose();
     }

@@ -17,7 +17,9 @@ public partial class BrowserPane
     private bool IsPinned => Options.Pin.Length > 0;
     private string ProfileName => Options.Profile == 0 ? "Общий" : $"Профиль {Options.Profile}";
     private string Title => Core?.DocumentTitle ?? "";
-    private string FocusText => _expanded ? "Вернуться к сетке" : "Развернуть панель";
+    private string FocusText => Detached ? (_expanded ? "Восстановить окно" : "Развернуть окно")
+        : _expanded ? "Вернуться к сетке" : "Развернуть панель";
+    private string KeyHint(string id) => Hotkey.Defaults.First(k => k.Id == id).Display(_session);
 
     internal void SetPosition(int index)
     {
@@ -54,13 +56,21 @@ public partial class BrowserPane
         UpdateButtons();
     }
 
+    internal void RefreshOptions()
+    {
+        RefreshAdBlock();
+        UpdateButtons();
+        UpdateStrip();
+    }
+
     private void UpdateButtons()
     {
         static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
         bool roomy = ActualWidth >= 350;
         Label.Text = $"Страница {_index + 1}" + (Options.Profile == 0 ? "" :
             ActualWidth < 260 ? $" · P{Options.Profile}" : $" · {ProfileName}");
-        HintBox.Visibility = Show(ActualWidth >= (Options.Profile > 0 ? 310 : 225));
+        HintBox.Visibility = Show(ActualWidth >= (Options.Profile > 0 ? 338 : 225));
+        SearchBox.Margin = new Thickness(16, _tabs.Count > 1 && ActualHeight < 155 ? 30 : 0, 16, 0);
         ProfileLabel.Visibility = Show(Options.Profile > 0);
         ProfileLabel.ToolTip = ProfileName;
         ProfileLabel.Content = Options.Profile;
@@ -68,9 +78,9 @@ public partial class BrowserPane
         Reload.Visibility = Show(ActualWidth >= 240);
         Pin.Visibility = Show(roomy);
         Pin.Foreground = IsPinned ? (Brush)FindResource("Mint") : Brushes.LightGray;
-        Pin.ToolTip = IsPinned ? $"Открепить стартовую страницу (Ctrl+Shift+P)\n{Options.Pin}" :
-            "Закрепить при запуске (Ctrl+Shift+P)";
-        Expand.Visibility = Show(_state.Count > 1 && ActualWidth >= 280);
+        Pin.ToolTip = IsPinned ? $"Открепить стартовую страницу ({KeyHint("pin")})\n{Options.Pin}" :
+            $"Закрепить при запуске ({KeyHint("pin")})";
+        Expand.Visibility = Show((_state.Count > 1 || Detached) && ActualWidth >= 280);
         Expand.Content = _expanded ? "\uE73F" : "\uE740";
         Expand.ToolTip = FocusText;
         Audio.Visibility = Show(roomy && (_playing || Options.Muted));
@@ -79,11 +89,14 @@ public partial class BrowserPane
         ZoomLabel.Visibility = Show(Percent != 100 && ActualWidth >= 410);
         ZoomLabel.Content = $"{Percent}%";
         Favorite.Visibility = Show(ActualWidth >= 460);
+        NewPage.Visibility = Show(_tabs.Count == 1 && ActualWidth >= 390);
+        StartPlus.Visibility = Show(_tabs.Count == 1 && ActualWidth >= 300);
+        StartPlus.ToolTip = NewPage.ToolTip = InnerPlus.ToolTip = $"Новая вкладка в панели ({KeyHint("inner")})";
         if (!Location.IsKeyboardFocused)
         {
             bool saved = _library.IsBookmarked(Url);
             Favorite.Content = saved ? "\uE735" : "\uE734";
-            Favorite.ToolTip = saved ? "Убрать из закладок (Ctrl+D)" : "Добавить в закладки (Ctrl+D)";
+            Favorite.ToolTip = (saved ? "Убрать из закладок" : "Добавить в закладки") + $" ({KeyHint("bookmark")})";
             Favorite.Foreground = saved ? (Brush)FindResource("Mint") : Brushes.LightGray;
         }
     }
@@ -112,6 +125,13 @@ public partial class BrowserPane
     }
 
     internal void TogglePin() => SetPin(IsPinned ? "" : Url);
+
+    private void OpenPinned()
+    {
+        int index = _tabs.FindIndex(t => t.State.Url == Options.Pin);
+        if (index >= 0) SelectInner(index);
+        else Open(Options.Pin);
+    }
 
     private void SetPin(string url)
     {
@@ -142,7 +162,8 @@ public partial class BrowserPane
         value = Math.Clamp(value, .25, 5);
         if (Math.Abs(Options.Zoom - value) < 0.001) return;
         Options.Zoom = value;
-        if (Core != null) _view!.ZoomFactor = value;
+        foreach (var tab in _tabs)
+            if (tab.Core != null) tab.View!.ZoomFactor = value;
         UpdateButtons();
         Changed?.Invoke();
     }
@@ -150,7 +171,7 @@ public partial class BrowserPane
     internal void ToggleMute()
     {
         Options.Muted = !Options.Muted;
-        if (Core is { } core) core.IsMuted = Options.Muted;
+        foreach (var core in AllCores) core.IsMuted = Options.Muted;
         UpdateButtons();
         Changed?.Invoke();
     }
@@ -161,9 +182,12 @@ public partial class BrowserPane
         Options.Profile = profile;
         UpdateButtons();
         Changed?.Invoke();
-        if (Url.Length == 0) return;
-        ShowStart();
-        Open(Url);
+        foreach (var tab in _tabs)
+        {
+            ReleaseView(tab);
+            tab.RestorePosition = tab.State.ScrollX != 0 || tab.State.ScrollY != 0;
+        }
+        DisplayCurrent(true);
     }
 
     private void ScheduleReload()
@@ -174,22 +198,32 @@ public partial class BrowserPane
         _refresh.Start();
     }
 
-    internal async void SetSleeping(bool sleeping)
+    internal void SetSleeping(bool sleeping)
     {
         if (_disposed) return;
         _sleepRequested = sleeping;
         _refresh.Stop();
-        if (Core is not { } core) return;
+        foreach (var tab in _tabs)
+        {
+            if (!sleeping && tab != ActiveTab && _session.SleepInactive) continue;
+            SleepTab(tab, sleeping);
+        }
+        if (!sleeping) ScheduleReload();
+    }
+
+    private async void SleepTab(LiveTab tab, bool sleeping)
+    {
+        if (tab.Core is not { } core) return;
         try
         {
             if (!sleeping)
             {
                 if (core.IsSuspended) core.Resume();
-                ScheduleReload();
             }
-            else if (!IsVisible && !_loading && !core.IsDocumentPlayingAudio && !core.IsSuspended)
+            else if (tab.View?.IsVisible == false && !tab.Loading && !core.IsDocumentPlayingAudio && !core.IsSuspended)
             {
-                if (await core.TrySuspendAsync() && !_sleepRequested && core == Core) core.Resume();
+                if (await core.TrySuspendAsync() && !_sleepRequested &&
+                    (tab == ActiveTab || !_session.SleepInactive) && core == tab.Core) core.Resume();
             }
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException or NotSupportedException)
@@ -221,20 +255,31 @@ public partial class BrowserPane
             return item;
         }
 
-        if (_state.Count > 1)
-            Item(FocusText, () => FocusRequested?.Invoke(), icon: (string)Expand.Content).InputGestureText = "Ctrl+Enter";
-        if (Url.Length > 0)
+        Item("Новая вкладка в панели", () => NewInner(), icon: "\uE710").InputGestureText = KeyHint("inner");
+        if (_tabs.Count > 1)
+            Item("Закрыть вкладку в панели", CloseInner, icon: "\uE711").InputGestureText = KeyHint("closeInner");
+        if (_state.Count > 1 || Detached)
+            Item(FocusText, () => FocusRequested?.Invoke(), icon: (string)Expand.Content).InputGestureText = KeyHint("expand");
+        Item(Detached ? "Вернуть панель в сетку" : "Вынести в отдельное окно",
+            () => DetachRequested?.Invoke(), icon: "\uE8A7");
+        if (IsPinned || Url.Length > 0)
         {
             Item(IsPinned ? "Открепить стартовую страницу" : "Закрепить при запуске", TogglePin,
-                icon: "\uE718").InputGestureText = "Ctrl+Shift+P";
-            if (IsPinned)
+                icon: "\uE718").InputGestureText = KeyHint("pin");
+            if (IsPinned && Url != Options.Pin)
             {
-                Item("Открыть закреплённую", () => Open(Options.Pin)).ToolTip = Options.Pin;
-                if (Url != Options.Pin) Item("Закрепить текущую вместо неё", () => SetPin(Url));
+                Item("Открыть закреплённую", OpenPinned).ToolTip = Options.Pin;
+                if (Url.Length > 0) Item("Закрепить текущую вместо неё", () => SetPin(Url));
             }
+        }
+        if (Url.Length > 0)
+        {
             bool saved = _library.IsBookmarked(Url);
             Item(saved ? "Убрать из закладок" : "Добавить в закладки", ToggleBookmark,
-                icon: saved ? "\uE735" : "\uE734").InputGestureText = "Ctrl+D";
+                icon: saved ? "\uE735" : "\uE734").InputGestureText = KeyHint("bookmark");
+            Item("Снимок всей страницы", () => BrowserUtilities.Screenshot(Core),
+                icon: "\uE722").InputGestureText = KeyHint("shot");
+            Item("Перевести на русский", () => MainWindow.Translate(this), icon: "\uE8C1");
         }
         if (menu.HasItems) menu.Items.Add(new Separator());
         var profile = Item("Профиль", icon: "\uE77B");
@@ -246,7 +291,7 @@ public partial class BrowserPane
         foreach (int level in ZoomLevels)
             Item($"{level}%", () => SetZoom(level / 100.0), Percent == level, zoom);
         Item(Options.Muted ? "Включить звук" : "Выключить звук", ToggleMute,
-            icon: Options.Muted ? "\uE767" : "\uE74F").InputGestureText = "Ctrl+Shift+M";
+            icon: Options.Muted ? "\uE767" : "\uE74F").InputGestureText = KeyHint("mute");
         var timer = Item("Автообновление", icon: "\uE823");
         timer.InputGestureText = TimeLabel(Options.RefreshSeconds);
         foreach (int interval in Intervals)
@@ -268,12 +313,14 @@ public partial class BrowserPane
                 Changed?.Invoke();
             }, icon: "\uEA18").ToolTip = $"{host}\nОбновите страницу для применения";
         }
-        if (Url.Length > 0)
+        if (Url.Length > 0 && (_tabs.Count == 1 || Reload.Visibility != Visibility.Visible ||
+            (Forward.Visibility != Visibility.Visible && Forward.IsEnabled)))
         {
             menu.Items.Add(new Separator());
             if (Reload.Visibility != Visibility.Visible) Item("Обновить", ReloadPage, icon: "\uE72C");
             if (Forward.Visibility != Visibility.Visible && Forward.IsEnabled) Item("Вперёд", () => _view?.GoForward(), icon: "\uE72A");
-            Item(IsPinned ? "Очистить панель и снять закрепление" : "Очистить панель", ClearPage, icon: "\uE894");
+            if (_tabs.Count == 1)
+                Item(IsPinned ? "Очистить панель и снять закрепление" : "Очистить панель", ClearPage, icon: "\uE894");
         }
         menu.IsOpen = true;
     }

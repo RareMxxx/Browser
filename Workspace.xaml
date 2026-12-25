@@ -3,11 +3,48 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Focusable="False">
   <UserControl.Resources>
+    <DataTemplate x:Key="FloatingFrame">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Height="40" Margin="6,0">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+            <Button Content="&#xE7B3;" Click="FloatAddresses" ToolTip="Показать или скрыть адрес"/>
+            <Button Content="&#xE921;" Click="FloatMinimize" ToolTip="Свернуть" FontSize="11" Width="36"/>
+            <Button Content="&#xE922;" Click="FloatMaximize" ToolTip="Развернуть или восстановить" FontSize="11" Width="36"/>
+            <Button Content="&#xE8BB;" Click="FloatReturn" ToolTip="Вернуть в сетку (Alt+F4)" FontSize="11" Width="36"/>
+          </StackPanel>
+          <Button Click="FloatReturn" ToolTip="Вернуть в сетку (Alt+F4)" Padding="10,0"
+                  Foreground="{StaticResource Mint}" Background="#223535" WindowChrome.IsHitTestVisibleInChrome="True">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE72B;" VerticalAlignment="Center"/>
+              <TextBlock Text="Вернуть в сетку" Margin="8,0,0,0" FontFamily="Segoe UI" FontSize="13"/>
+            </StackPanel>
+          </Button>
+          <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                     Margin="12,0" TextTrimming="CharacterEllipsis" Foreground="#C0C9D8" VerticalAlignment="Center"/>
+        </DockPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="DetachedSlot">
+      <Border Background="#1B202A" CornerRadius="10">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Text="&#xE8A7;" Foreground="{StaticResource Mint}" HorizontalAlignment="Center"
+                     FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20"/>
+          <TextBlock Text="Панель в отдельном окне" FontSize="13" Foreground="#E8EEF6" Margin="0,6" HorizontalAlignment="Center"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <Button Content="Показать" ToolTip="Перейти к отдельному окну" FontFamily="Segoe UI"
+                    FontSize="13" Padding="8,0" Click="ActivateDetached"/>
+            <Button Content="Вернуть" ToolTip="Вернуть в сетку" FontFamily="Segoe UI"
+                    FontSize="13" Padding="8,0" Foreground="{StaticResource Mint}" Background="#223535" Click="ReturnDetached"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
     <Style TargetType="GridSplitter">
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="VerticalAlignment" Value="Stretch"/>
       <Setter Property="ResizeBehavior" Value="PreviousAndNext"/>
       <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Panel.ZIndex" Value="1"/>
       <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
       <Setter Property="Template">
         <Setter.Value>

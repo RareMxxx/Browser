@@ -8,12 +8,20 @@ namespace L1Browser;
 
 internal sealed class BrowserSession
 {
+    private string? _recoveryPath;
+
+    [System.Text.Json.Serialization.JsonRequired]
     public List<WorkspaceState> Tabs { get; set; } = [new()];
     public int SelectedTab { get; set; }
     public bool HideAddresses { get; set; }
     public bool AutoHide { get; set; }
     public bool SleepInactive { get; set; } = true;
     public bool BlockAds { get; set; }
+    public bool SideButtons { get; set; }
+    public bool AutoUpdate { get; set; }
+    public int DividerSize { get; set; } = 8;
+    public Dictionary<string, string> Keys { get; set; } = [];
+    public List<WorkspaceState> Worksets { get; set; } = [];
     public HashSet<string> AllowedSites { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public List<LayoutPreset> Layouts { get; set; } = [];
 
@@ -21,27 +29,45 @@ internal sealed class BrowserSession
     {
         try
         {
+            file = Path.GetFullPath(file);
             using var stream = File.OpenRead(file);
-            var session = JsonSerializer.Deserialize<BrowserSession>(stream) ?? new();
-            session.Tabs ??= [];
-            session.Tabs.RemoveAll(tab => tab is null);
-            if (session.Tabs.Count == 0)
-                session.Tabs.Add(new());
-            session.SelectedTab = Math.Clamp(session.SelectedTab, 0, session.Tabs.Count - 1);
-            session.AllowedSites = new((session.AllowedSites ?? []).Where(host =>
-                !string.IsNullOrWhiteSpace(host) && Uri.CheckHostName(host) != UriHostNameType.Unknown),
-                StringComparer.OrdinalIgnoreCase);
-            session.Layouts ??= [];
-            session.Layouts.RemoveAll(p => p == null || string.IsNullOrWhiteSpace(p.Name));
-            foreach (var layout in session.Layouts) layout.NormalizeLayout();
-            foreach (var tab in session.Tabs)
-                tab.Sanitize();
-            return session;
+            return Read(stream, startup: true);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or JsonException)
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
             return new();
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or JsonException)
+        {
+            return new() { _recoveryPath = file };
+        }
+    }
+
+    internal static BrowserSession Read(Stream stream, bool startup)
+    {
+        var session = JsonSerializer.Deserialize<BrowserSession>(stream) ?? throw new JsonException();
+        session.Tabs ??= [];
+        session.Tabs.RemoveAll(tab => tab is null);
+        if (session.Tabs.Count == 0)
+        {
+            if (!startup) throw new JsonException();
+            if (stream is FileStream file) session._recoveryPath = file.Name;
+            session.Tabs.Add(new());
+        }
+        session.SelectedTab = Math.Clamp(session.SelectedTab, 0, session.Tabs.Count - 1);
+        session.AllowedSites = new((session.AllowedSites ?? []).Where(host =>
+            !string.IsNullOrWhiteSpace(host) && Uri.CheckHostName(host) != UriHostNameType.Unknown),
+            StringComparer.OrdinalIgnoreCase);
+        session.Layouts ??= [];
+        session.Layouts.RemoveAll(p => p == null || string.IsNullOrWhiteSpace(p.Name));
+        foreach (var layout in session.Layouts) layout.NormalizeLayout();
+        session.DividerSize = Math.Clamp(session.DividerSize, 1, 16);
+        session.Keys ??= [];
+        session.Worksets ??= [];
+        session.Worksets.RemoveAll(w => w == null || string.IsNullOrWhiteSpace(w.Name));
+        foreach (var set in session.Worksets) set.Sanitize(false);
+        foreach (var tab in session.Tabs) tab.Sanitize(startup);
+        return session;
     }
 
     public bool Save(string file)
@@ -56,10 +82,17 @@ internal sealed class BrowserSession
                 JsonSerializer.Serialize(stream, this);
                 stream.Flush(flushToDisk: true);
             }
-            File.Move(temporary, file, overwrite: true);
+            // A failed load creates an empty UI. Never let its first autosave
+            // replace the source unless the original can be preserved alongside it.
+            if (string.Equals(Path.GetFullPath(file), _recoveryPath, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Replace(temporary, file, Path.ChangeExtension(temporary, ".bak"));
+                _recoveryPath = null;
+            }
+            else File.Move(temporary, file, overwrite: true);
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or JsonException or NotSupportedException)
         {
             try { File.Delete(temporary); }
             catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException or ArgumentException) { }
@@ -68,8 +101,27 @@ internal sealed class BrowserSession
     }
 }
 
+internal sealed class InnerTab
+{
+    public string Url { get; set; } = "";
+    public string Title { get; set; } = "";
+    public double ScrollX { get; set; }
+    public double ScrollY { get; set; }
+
+    internal void Normalize()
+    {
+        Url = Address.WebUri(Url)?.AbsoluteUri ?? "";
+        Title = Title?.Trim() ?? "";
+        if (Title.Length > 256) Title = Title[..256];
+        ScrollX = Math.Clamp(ScrollX, 0, 100000000);
+        ScrollY = Math.Clamp(ScrollY, 0, 100000000);
+    }
+}
+
 internal sealed class PaneOptions
 {
+    public List<InnerTab> InnerTabs { get; set; } = [];
+    public int SelectedInner { get; set; }
     public string Pin { get; set; } = "";
     public double Zoom { get; set; } = 1;
     public int Profile { get; set; }
@@ -78,6 +130,10 @@ internal sealed class PaneOptions
 
     internal void Normalize()
     {
+        InnerTabs ??= [];
+        InnerTabs.RemoveAll(t => t == null);
+        foreach (var tab in InnerTabs) tab.Normalize();
+        SelectedInner = Math.Clamp(SelectedInner, 0, Math.Max(0, InnerTabs.Count - 1));
         Pin = Address.WebUri(Pin)?.AbsoluteUri ?? "";
         if (Zoom is < .25 or > 5 || !double.IsFinite(Zoom)) Zoom = 1;
         if (Profile is < 0 or > 6) Profile = 0;
@@ -124,6 +180,7 @@ internal class LayoutPreset
 
 internal sealed class WorkspaceState : LayoutPreset
 {
+    public bool SyncScroll { get; set; }
     public string[] Urls { get; set; } = ["", "", "", "", "", ""];
     public PaneOptions[] Options { get; set; } = Enumerable.Range(0, 6).Select(_ => new PaneOptions()).ToArray();
 
@@ -133,7 +190,14 @@ internal sealed class WorkspaceState : LayoutPreset
         (Options[a], Options[b]) = (Options[b], Options[a]);
     }
 
-    internal void Sanitize()
+    internal WorkspaceState Snapshot()
+    {
+        var copy = JsonSerializer.Deserialize<WorkspaceState>(JsonSerializer.SerializeToUtf8Bytes(this))!;
+        copy.Sanitize(false);
+        return copy;
+    }
+
+    internal void Sanitize(bool startup = true)
     {
         NormalizeLayout();
         var saved = Urls ?? [];
@@ -142,11 +206,22 @@ internal sealed class WorkspaceState : LayoutPreset
         Options = new PaneOptions[6];
         for (int i = 0; i < 6; i++)
         {
-            Options[i] = options.ElementAtOrDefault(i) ?? new();
-            Options[i].Normalize();
-            // Only a cold start navigates to the pin. Switching tabs keeps the live page.
-            Urls[i] = Options[i].Pin.Length != 0 ? Options[i].Pin :
-                Address.WebUri(saved.ElementAtOrDefault(i))?.AbsoluteUri ?? "";
+            var pane = Options[i] = options.ElementAtOrDefault(i) ?? new();
+            pane.Normalize();
+            var address = Address.WebUri(saved.ElementAtOrDefault(i))?.AbsoluteUri ?? "";
+            if (pane.InnerTabs.Count == 0) pane.InnerTabs.Add(new InnerTab { Url = address });
+            if (startup && pane.Pin.Length != 0)
+            {
+                int pinned = pane.InnerTabs.FindIndex(t => t.Url == pane.Pin);
+                if (pinned >= 0) pane.SelectedInner = pinned;
+                else if (pane.InnerTabs.Count > 1)
+                {
+                    pane.InnerTabs.Insert(0, new InnerTab { Url = pane.Pin });
+                    pane.SelectedInner = 0;
+                }
+                else pane.InnerTabs[pane.SelectedInner] = new InnerTab { Url = pane.Pin };
+            }
+            Urls[i] = pane.InnerTabs[pane.SelectedInner].Url;
         }
     }
 }

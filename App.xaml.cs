@@ -5,8 +5,11 @@ namespace L1Browser;
 
 public partial class App : Application
 {
-    internal static readonly string DataFolder = Environment.GetEnvironmentVariable("L1BROWSER_DATA") ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "L1Browser");
+    internal static bool Portable => File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.flag"));
+    internal static bool Installed => !Portable && File.Exists(Path.Combine(AppContext.BaseDirectory, "installed.flag"));
+    internal static readonly string DataFolder = Environment.GetEnvironmentVariable("L1BROWSER_DATA") ??
+        (Portable ? Path.Combine(AppContext.BaseDirectory, "Data") :
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "L1Browser"));
     private Mutex? _instance;
 
     protected override void OnStartup(StartupEventArgs e)
