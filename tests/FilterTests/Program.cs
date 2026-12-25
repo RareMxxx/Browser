@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using System.Windows;
+using System.Windows.Input;
 using L1Browser;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -27,9 +28,10 @@ internal static class Program
         {
             try
             {
+                CheckShortcuts();
                 await view.EnsureCoreWebView2Async().WaitAsync(TimeSpan.FromSeconds(40));
                 await Run(view.CoreWebView2);
-                Console.WriteLine("WebView2 filter tests passed.");
+                Console.WriteLine("Shortcut and WebView2 filter tests passed.");
                 app.Shutdown(0);
             }
             catch (Exception ex)
@@ -39,6 +41,24 @@ internal static class Program
             }
         };
         return app.Run(window);
+    }
+
+    private static void CheckShortcuts()
+    {
+        var session = new BrowserSession();
+        foreach (var binding in Hotkey.Defaults)
+            if (Hotkey.Match(session, binding.Key, binding.Modifiers) != binding.Id)
+                throw new InvalidOperationException($"Unreachable shortcut {binding.Id}");
+        session.Keys = new()
+        {
+            ["inner"] = "Ctrl+W", ["close"] = "Ctrl+V", ["settings"] = null!,
+            ["closeInner"] = "Ctrl+Alt+T", ["mute"] = "F8", ["unknown"] = "F6"
+        };
+        Hotkey.Normalize(session);
+        if (session.Keys.Count != 1 || Hotkey.Match(session, Key.F8, ModifierKeys.None) != "mute" ||
+            Hotkey.Match(session, Key.W, ModifierKeys.Control) != "close" ||
+            Hotkey.Match(session, Key.V, ModifierKeys.Control) != null)
+            throw new InvalidOperationException("Invalid imported shortcuts");
     }
 
     private static async Task Run(CoreWebView2 core)

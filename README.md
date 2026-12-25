@@ -1,40 +1,91 @@
-# L1 Browser 1.1
+# L1 Browser 1.2.0
 
-[Русский](#работа-в-браузере) · [English](#using-l1-browser)
+[Русский](#работа-в-браузере) · [English](#using-l1-browser) · [Клавиши / Shortcuts](#клавиши--shortcuts)
 
 ## Работа в браузере
 
-В одной вкладке можно открыть 1, 2, 3, 4 или 6 страниц. Новая вкладка начинается с четырёх панелей. Введите адрес сайта, локального сервера или запрос для поиска в Google. Для запуска под Windows x64 нужны `L1Browser.exe` и Microsoft Edge WebView2 Runtime. В готовую сборку входит .NET.
+Каждая **рабочая вкладка** начинается с сетки 2×2. В каждой **панели** можно открыть несколько вкладок с независимой навигацией. Введите адрес сайта, `localhost:8080` или запрос для поиска в Google.
 
-- **Сетка** рядом с кнопкой «Адреса» меняет число панелей. Уменьшение их числа скрывает лишние страницы до возврата к большей сетке. Перетащите границу для изменения размеров или дважды щёлкните по ней для выравнивания. Можно закрепить размеры и сохранить раскладку под именем. Шаблон хранит геометрию и блокировку размеров, адреса остаются у вкладки.
-- **Шесть точек** слева от адреса служат ручкой. Перетащите её на другую страницу для обмена панелями или дважды щёлкните, чтобы развернуть панель и вернуться обратно. В пустой панели используйте надпись «Страница».
-- **Булавка** закрепляет стартовый адрес. Можно переходить по ссылкам, а при следующем запуске панель откроет закреплённый сайт. Без закрепления восстанавливается последний адрес.
-- **Меню панели** `…` позволяет выбрать профиль, масштаб, звук и интервал обновления от 15 секунд до 30 минут. При смене профиля страница загрузится заново. Для разных аккаунтов выберите разные профили до входа. Одноимённые профили используют общие данные сайтов.
-- **Щит** включает сетевую блокировку рекламы. По умолчанию она выключена. При включённом фильтре выберите «Разрешить рекламу на сайте» в меню панели для конкретного хоста. Обновите страницу для повторной загрузки ресурсов. Фильтр использует встроенный список доменов, не удаляет элементы разметки и не блокирует все виды рекламы.
-- **Верхнее меню** `…` открывает закладки, историю, загрузки и расширения. Там же можно включить автоскрытие. Подведите мышь к верхнему краю окна для возврата интерфейса. Через две минуты скрытые панели без звука переходят в спящий режим, если WebView2 позволяет. Эту функцию можно выключить.
-- **Расширения** устанавливаются из локальной папки с `manifest.json` для открытого профиля. Используйте доверенные расширения и оставляйте их папки на месте. Совместимость зависит от WebView2. Менеджер загрузок показывает текущий сеанс.
+### Запуск
 
-### Хранение данных
+Нужны Windows x64 и Microsoft Edge WebView2 Runtime. В сборку входит .NET. В [GitHub Releases](https://github.com/RareMxxx/Browser/releases) публикуются три варианта и файл контрольных сумм `SHA256SUMS.txt`.
 
-Папка `%LOCALAPPDATA%\L1Browser` содержит настройки и вкладки в `session.json`, закладки и последние 500 уникальных адресов в `library.json`, данные сайтов в `WebView2`. История и закладки общие для всех профилей. Файлы JSON содержат полные адреса в открытом виде. Для отдельного тестового экземпляра задайте другой каталог в `L1BROWSER_DATA`.
+- `L1Browser-x64.msi` устанавливает браузер для текущего пользователя и добавляет ярлык в меню «Пуск».
+- `L1Browser.exe` можно запустить без установки.
+- `L1Browser-portable-x64.zip` распакуйте в доступную для записи папку. Оставьте `portable.flag` рядом с `L1Browser.exe`. При запуске браузер создаст там папку `Data`.
 
-После перезапуска страницы загружаются заново. Несохранённый ввод, прокрутка и цепочка переходов не восстанавливаются. Ссылки на новое окно открываются в первой панели новой вкладки с тем же профилем. Автоматические всплывающие окна блокируются, что может помешать некоторым сценариям входа.
+### Панели и вкладки
+
+- **Сетка** на 1, 2, 3, 4 или 6 панелей скрывает лишние страницы при уменьшении. Перетаскивайте границы для изменения размеров. Двойной щелчок выравнивает панели.
+- **Сохранить раскладку…** запоминает геометрию и блокировку размеров. **Сохранить набор с сайтами…** сохраняет ещё адреса, вложенные вкладки, профили и настройки панелей. Откройте набор из меню сетки в новой рабочей вкладке.
+- **Синхронная прокрутка** в меню сетки связывает вертикальную прокрутку документов по процентам. Вложенные области сайта прокручиваются отдельно.
+- **Перетаскивайте панели** за шесть точек слева от адреса или надпись «Страница». Двойной щелчок разворачивает панель. В меню `…` вынесите её в отдельное окно. Закройте окно для возврата в сетку.
+- **Плюс в панели**, Ctrl+щелчок и ссылки на новое окно открывают вложенную вкладку. Для выбора другой панели щёлкните ссылку правой кнопкой. Блокировка автоматических всплывающих окон может мешать входу на некоторые сайты.
+- **Булавка** закрепляет стартовый адрес. Меню панели управляет масштабом, звуком, автообновлением от 15 секунд до 30 минут и профилем. Для разных аккаунтов выберите разные профили до входа. Смена профиля перезагружает страницы.
+- **Снимок всей страницы** сохраняет PNG. Длинные страницы могут уменьшаться. **Перевести на русский** передаёт URL публичной страницы в Google Translate после подтверждения.
+
+### Управление и данные
+
+- **Щит** включает фильтр рекламных доменов. По умолчанию он выключен. Для исключения выберите «Разрешить рекламу на сайте» в меню панели и обновите страницу. Фильтр пропускает часть рекламы.
+- **Верхнее меню** `…` открывает закладки, историю, загрузки текущего сеанса и расширения. Для импорта закладок подходят экспорт HTML и файл `Bookmarks` Chrome или Edge. Расширения WebView2 загружаются из папки с `manifest.json` для выбранного профиля. Оставьте папку на месте.
+- **Память панелей** показывает память процессов отрисовки WebView2. Общие процессы учитываются в сумме один раз. Через две минуты скрытые страницы без звука могут перейти в спящий режим. Эту функцию можно выключить.
+- **Настройки** позволяют выбрать толщину разделителей от 1 до 16, переназначить сочетания клавиш и переключать рабочие вкладки боковыми кнопками мыши. При автоскрытии подведите мышь к верхнему краю окна для возврата интерфейса.
+
+После перезапуска браузер загружает страницы заново и пытается восстановить прокрутку. Несохранённый ввод и история переходов отдельных вкладок не восстанавливаются.
+
+Обычный каталог данных — `%LOCALAPPDATA%\L1Browser`, переносной — `Data` рядом с EXE. Переменная `L1BROWSER_DATA` задаёт другой путь. В `session.json` хранится сеанс, в `library.json` — общие закладки и 500 последних уникальных адресов. JSON содержит полные адреса в открытом виде.
+
+В «Настройках» → «Резервная копия» можно экспортировать сеанс в JSON. Восстановление добавляет вкладки к открытым и заменяет наборы, раскладки и настройки. В копию не входят библиотека, файлы cookie, пароли и токен GitHub.
+
+В «Настройках» → «Обновления» доступна ручная проверка GitHub Releases. Проверку при запуске можно включить отдельно. Нужен токен только для `RareMxxx/Browser` с правом `Contents: Read-only`. Браузер хранит его локально под защитой Windows DPAPI. После подтверждения браузер скачивает обновление и сверяет SHA-256 с данными релиза перед установкой.
 
 ## Using L1 Browser
 
-L1 Browser runs on Windows x64 with Microsoft Edge WebView2 Runtime. The published executable includes .NET. Type a URL, a local address such as `localhost:8080`, or a Google search query in any pane.
+Each **workspace tab** starts with four panes. Each **pane** can hold multiple tabs with independent navigation histories. Enter a URL, a local address such as `localhost:8080`, or a Google search query.
 
-- Use the grid menu to select 1, 2, 3, 4 or 6 panes. New tabs start with four. Smaller layouts hide extra pages until you switch back. Drag dividers to resize, double-click to equalize, or lock the proportions. Named presets store layout and lock settings only.
-- Drag the dotted handle or the empty pane title to swap pages. Double-click to expand or restore a pane. Pin a URL to return to it on startup. Other panes restore their last URL.
-- Each pane menu controls zoom, sound, refresh intervals and profile. Pick different profiles before signing into separate accounts. Switching profiles reloads the page.
-- The shield toggles a local advertising domain filter, off by default. Allow an individual host from its pane menu. Reload to re-request resources. The filter does not remove page elements or block every ad.
-- The top menu opens the library and controls auto-hide and sleep. Move the pointer to the top edge to reveal controls. Hidden silent pages may suspend after two minutes. Downloads are listed for this session. To install a compatible unpacked extension, select a trusted folder with a `manifest.json` for an open profile and keep the folder in place.
-- Tabs, bookmarks and the latest 500 distinct history URLs are stored as plain JSON under `%LOCALAPPDATA%\L1Browser`. History and bookmarks are shared across profiles. Set `L1BROWSER_DATA` to a separate directory for testing. Scroll position, form input and navigation stacks do not persist across restarts. User-initiated popups open in a new tab. Automatic popups are blocked, which may affect sign-in.
+### Getting started
+
+Windows x64 and Microsoft Edge WebView2 Runtime are required. The build includes .NET. [GitHub Releases](https://github.com/RareMxxx/Browser/releases) contains three packages and `SHA256SUMS.txt`.
+
+- `L1Browser-x64.msi` installs for the current user and adds a Start menu shortcut.
+- `L1Browser.exe` runs without installation.
+- Extract `L1Browser-portable-x64.zip` to a writable folder. Keep `portable.flag` beside `L1Browser.exe`. The app creates a local `Data` folder on launch.
+
+### Panes and tabs
+
+- Use the **grid menu** to select 1, 2, 3, 4 or 6 panes. Smaller layouts hide extra pages until you switch back. Drag dividers to resize, double-click to equalize, or lock the proportions.
+- **Save layout** stores geometry and locking. **Save set with sites** also stores URLs, nested tabs, profile selections and pane settings. Open a saved set in a new workspace tab from the grid menu.
+- **Synchronized scrolling** matches the vertical scroll percentage across visible documents. Nested scroll areas on a page remain independent.
+- Drag the dotted handle or the empty pane title to swap panes. Double-click to expand or restore. Use the pane menu `…` to detach a pane and close its window to return it to the grid.
+- Click **+** inside a pane to add a tab. Ctrl+click and links targeting a new window open inside the same pane. Right-click a link to choose a different pane. Automatic popups are blocked, which may affect sign-in.
+- **Pin** a URL to open it at startup. The pane menu controls zoom, sound, refresh intervals from 15 seconds to 30 minutes and profiles. Choose different profiles before signing into separate accounts. Switching profiles reloads the pane’s pages.
+- Save a full-page PNG from the pane menu. Very long pages may be scaled down. Translating a page to Russian sends its URL to Google Translate after confirmation.
+
+### Controls and data
+
+- The **shield** toggles the ad domain filter, off by default. Allow an individual host from the pane menu and reload the page. The filter leaves page markup intact and may miss ads.
+- The **top menu** `…` opens bookmarks, history, current downloads and extensions. Import bookmarks from an HTML export or a Chrome or Edge `Bookmarks` file. Install compatible unpacked extensions for a profile from a folder containing `manifest.json`. Keep that folder in place.
+- **Pane memory** shows WebView2 renderer memory and counts shared processes once in the total. Hidden silent pages may suspend after two minutes. You can turn sleep off.
+- **Settings** include divider thickness from 1 to 16, keyboard remapping and optional workspace switching with the mouse side buttons. Move the pointer to the top edge to reveal hidden controls.
+
+After restart, pages reload and the browser attempts to restore their scroll positions. Unsaved input and per-tab navigation histories do not persist.
+
+The default data folder is `%LOCALAPPDATA%\L1Browser`, or `Data` beside the portable EXE. Override it with `L1BROWSER_DATA`. Sessions go in `session.json`, shared bookmarks and the latest 500 distinct history URLs in `library.json`. JSON files contain full URLs in plain text.
+
+Use **Settings → Backup** to export a session as JSON. Importing adds tabs to the open ones and replaces saved sets, layouts and settings. Exports exclude the library, cookies, passwords and GitHub token.
+
+Use **Settings → Updates** to check GitHub Releases manually or enable startup checks. Provide a GitHub token limited to `RareMxxx/Browser` with `Contents: Read-only` permission. The browser stores it locally using Windows DPAPI. After confirmation, it downloads the update and verifies its SHA-256 against the GitHub release digest before installation.
 
 ## Клавиши / Shortcuts
 
+Сочетания по умолчанию / Default bindings
+
 | Клавиши / Keys | Действие | Action |
 |---|---|---|
+| Ctrl+Alt+T / Ctrl+Alt+W | Создать или закрыть вкладку в панели | New or close tab in pane |
+| Ctrl+Alt+← / Ctrl+Alt+→ | Предыдущая или следующая вкладка в панели | Previous or next tab in pane |
+| Ctrl+T / Ctrl+W / Ctrl+Shift+T | Создать, закрыть или вернуть рабочую вкладку | New, close or reopen workspace tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Следующая или предыдущая рабочая вкладка | Next or previous workspace tab |
 | Ctrl+Shift+L | Скрыть или вернуть адреса | Toggle address bars |
 | Ctrl+Shift+A | Автоскрытие интерфейса | Toggle auto-hide |
 | Ctrl+L / Alt+1…6 | Адрес активной или указанной панели | Edit active or numbered address |
@@ -43,12 +94,12 @@ L1 Browser runs on Windows x64 with Microsoft Edge WebView2 Runtime. The publish
 | Ctrl+Shift+M | Выключить или вернуть звук | Toggle mute |
 | Ctrl+Plus / Minus / 0 | Увеличить, уменьшить, сбросить масштаб | Zoom in, out or reset |
 | F5 / Ctrl+R | Обновить страницу | Reload |
-| Ctrl+D / Ctrl+Shift+O | Добавить закладку или открыть список | Toggle bookmark or show bookmarks |
+| Ctrl+Shift+S | Снимок всей страницы в PNG | Full-page PNG screenshot |
+| Ctrl+D / Ctrl+Shift+O | Переключить закладку или открыть список | Toggle bookmark or show bookmarks |
 | Ctrl+H / Ctrl+J | История или загрузки | History or downloads |
+| Ctrl+, | Настройки | Settings |
 | Alt+F | Главное меню | Main menu |
 | F11 / Esc | Полный экран или выход | Toggle or exit full screen |
-| Ctrl+T / Ctrl+W / Ctrl+Shift+T | Создать, закрыть или вернуть вкладку | New, close or reopen tab |
-| Ctrl+Tab / Ctrl+Shift+Tab | Следующая или предыдущая вкладка | Next or previous tab |
 
 ## Сборка и тесты / Build and test
 
@@ -58,6 +109,13 @@ Windows x64 · .NET 10 SDK · Microsoft Edge WebView2 Runtime
 dotnet run --project tests/SessionTests -c Release
 dotnet run --project tests/FilterTests -c Release
 dotnet publish L1Browser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
+```
+
+MSI и ZIP в `dist\packages` / Build MSI and ZIP in `dist\packages`
+
+```powershell
+dotnet tool install wix --version 5.0.2 --tool-path .tools\wix
+.\packaging\Package.ps1
 ```
 
 [Фон начального экрана / Start page artwork](Assets/Scenes.md)
