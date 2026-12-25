@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
 using L1Browser;
@@ -31,7 +32,8 @@ internal static class Program
                 CheckShortcuts();
                 await view.EnsureCoreWebView2Async().WaitAsync(TimeSpan.FromSeconds(40));
                 await Run(view.CoreWebView2);
-                Console.WriteLine("Shortcut and WebView2 filter tests passed.");
+                await CheckCapture(view.CoreWebView2);
+                Console.WriteLine("Shortcut, WebView2 filter and page capture tests passed.");
                 app.Shutdown(0);
             }
             catch (Exception ex)
@@ -41,6 +43,104 @@ internal static class Program
             }
         };
         return app.Run(window);
+    }
+
+    private static async Task CheckCapture(CoreWebView2 core)
+    {
+        async Task Load(string html)
+        {
+            var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Loaded(object? sender, CoreWebView2NavigationCompletedEventArgs e) => ready.TrySetResult(e.IsSuccess);
+            core.NavigationCompleted += Loaded;
+            try
+            {
+                core.NavigateToString("<!doctype html><meta charset=utf-8>" + html);
+                if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(10)))
+                    throw new InvalidOperationException("Failed to load local capture fixture");
+            }
+            finally { core.NavigationCompleted -= Loaded; }
+        }
+
+        await Load("""
+            <title>SECRET title</title><meta name="description" content="SECRET metadata">
+            <style>body{margin:0} .hidden{display:none} /* SECRET stylesheet */</style>
+            <body>
+            <p>Текст <strong>страницы</strong>.</p><a href="https://test.example/SECRET">Ссылка</a>
+            <input value="SECRET input"><input type=password value="SECRET password">
+            <textarea>SECRET textarea</textarea><select><option>SECRET option</option></select>
+            <div contenteditable><span>SECRET editor</span></div>
+            <div role="textbox">SECRET textbox</div><div hidden>SECRET hidden</div>
+            <div role="custom TEXTBOX">SECRET alternate role</div>
+            <span style="-webkit-text-security:disc">SECRET masked</span>
+            <div class="hidden"><p>SECRET CSS</p></div><div aria-hidden="true">SECRET hidden</div>
+            <div style="opacity:0"><b>SECRET transparent</b></div>
+            <div style="visibility:hidden">SECRET visibility</div>
+            <div style="content-visibility:hidden">SECRET content</div>
+            <div style="color:transparent">SECRET color</div>
+            <div style="overflow:hidden;height:0">SECRET clipped</div>
+            <div style="position:absolute;left:-9000px">SECRET offscreen</div>
+            <div style="position:fixed;top:-300px;left:0">SECRET fixed</div>
+            <details><summary>Заголовок</summary>SECRET collapsed</details>
+            <script>window.getComputedStyle = () => { throw Error("SECRET script") };</script>
+            <div style="height:3000px"></div><p>Ниже экрана</p>
+            </body>
+            """);
+        var before = await core.ExecuteScriptAsync("document.body.innerHTML");
+        var (text, truncated) = await PageCapture.TextAsync(core, default);
+        if (truncated || !text.Contains("Текст страницы.") || !text.Contains("Ссылка") ||
+            !text.Contains("Ниже экрана") || !text.Contains("Заголовок") || text.Contains("SECRET"))
+            throw new InvalidOperationException($"Unexpected page text: {text}");
+        if (before != await core.ExecuteScriptAsync("document.body.innerHTML") ||
+            await core.ExecuteScriptAsync("scrollY") != "0")
+            throw new InvalidOperationException("Capture changed the document");
+        await core.ExecuteScriptAsync("scrollTo(0, document.body.scrollHeight)");
+        if (await PageCapture.TextAsync(core, default) != (text, truncated))
+            throw new InvalidOperationException("Document text depends on scroll offset");
+
+        await Load("<input type=password value=SECRET><textarea>SECRET</textarea>");
+        if (await PageCapture.TextAsync(core, default) != ("", false))
+            throw new InvalidOperationException("Form-only page returned text");
+
+        await Load("<p>" + new string('a', 50_000) + "</p>");
+        (text, truncated) = await PageCapture.TextAsync(core, default);
+        if (truncated || text.Length != 50_000) throw new InvalidOperationException("Incorrect text limit");
+        await Load("<p>" + new string('b', 49_999) + "😀 tail</p>");
+        (text, truncated) = await PageCapture.TextAsync(core, default);
+        if (!truncated || text != new string('b', 49_999)) throw new InvalidOperationException("Split surrogate pair");
+
+        await Load("""
+            <style>body{margin:0}div{height:200vh;background:#ff0000}div+div{background:#00ff00}</style>
+            <body><div></div><div></div></body>
+            """);
+        await core.ExecuteScriptAsync("scrollTo(0, document.body.scrollHeight)");
+        await Task.Delay(200);
+        var size = JsonSerializer.Deserialize<double[]>(await core.ExecuteScriptAsync(
+            "[innerWidth*devicePixelRatio, innerHeight*devicePixelRatio, scrollY]"))!;
+        var image = await PageCapture.ImageAsync(core, default);
+        if (!image.IsFrozen || Math.Abs(image.PixelWidth - size[0]) > 2 || Math.Abs(image.PixelHeight - size[1]) > 2 ||
+            image.DpiX != 96 || image.DpiY != 96 || size[2] <= 0 ||
+            JsonSerializer.Deserialize<double>(await core.ExecuteScriptAsync("scrollY")) != size[2])
+            throw new InvalidOperationException($"Wrong viewport {image.PixelWidth}×{image.PixelHeight} vs {size[0]}×{size[1]}");
+        byte[] pixel = new byte[4];
+        image.CopyPixels(new Int32Rect(image.PixelWidth / 2, image.PixelHeight / 2, 1, 1), pixel, 4, 0);
+        if (pixel[1] < 230 || pixel[0] > 25 || pixel[2] > 25)
+            throw new InvalidOperationException($"Wrong viewport pixel {Convert.ToHexString(pixel)}");
+
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        try { await PageCapture.TextAsync(core, cancel.Token); throw new Exception("Text cancellation ignored"); }
+        catch (OperationCanceledException) { }
+        try { await PageCapture.ImageAsync(core, cancel.Token); throw new Exception("Image cancellation ignored"); }
+        catch (OperationCanceledException) { }
+
+        var navigation = Load("<body>Different document</body>");
+        var pending = new Task[] { PageCapture.TextAsync(core, default), PageCapture.ImageAsync(core, default) };
+        await navigation;
+        foreach (var task in pending)
+        {
+            try { await task; throw new Exception("Capture crossed a navigation"); }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("Страница изменилась")) { }
+        }
     }
 
     private static void CheckShortcuts()

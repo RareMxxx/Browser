@@ -1,0 +1,46 @@
+<Window x:Class="L1Browser.RegionPicker" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Область снимка" WindowStyle="None" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Width="1100" Height="740" MinWidth="580" MinHeight="280"
+        Background="#11151D" Foreground="#EEF2F8" FontFamily="Segoe UI" FontSize="13"
+        StateChanged="WindowChanged" PreviewKeyDown="KeyPressed">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="47" GlassFrameThickness="0" ResizeBorderThickness="5" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+  <Border x:Name="Frame" BorderThickness="1" BorderBrush="#39414D">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Height="54" Margin="16,0,10,0">
+        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button Content="Отмена" ToolTip="Отменить выделение (Esc)" Click="Cancel_Click"
+                  FontFamily="Segoe UI" FontSize="13" Padding="14,0" Margin="0,0,6,0"/>
+          <Button x:Name="Confirm" Content="Готово" ToolTip="Использовать выделенную область (Enter)"
+                  Background="#23433E" Foreground="{StaticResource Mint}" IsEnabled="False"
+                  FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold" Padding="18,0" Click="Confirm_Click"/>
+          <Rectangle Width="1" Height="18" Fill="#383D47" Margin="12,0"/>
+          <Button x:Name="Maximize" Content="&#xE922;" FontSize="11" ToolTip="Развернуть" Click="Maximize_Click"/>
+        </StackPanel>
+        <Path Data="M0,4 H16 V20 M4,0 V16 H20" Stroke="{StaticResource Mint}" StrokeThickness="1.7"
+              StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
+        <TextBlock Text="Область снимка" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" Margin="12,0,16,0"/>
+        <TextBlock x:Name="Status" VerticalAlignment="Center" Foreground="#BECBDC" Margin="0,0,8,0"
+                   TextTrimming="CharacterEllipsis" Text="Выделите прямоугольник мышью"/>
+      </DockPanel>
+      <Border Background="#080B10" Padding="7">
+        <Grid x:Name="Stage" SizeChanged="StageResized">
+          <!-- Local coordinates on Surface are source pixels, including after a DPI or window change. -->
+          <Viewbox Stretch="Uniform" StretchDirection="Both">
+            <Grid x:Name="Surface" Cursor="Cross" ClipToBounds="True" Background="Transparent"
+                  MouseLeftButtonDown="StartDrag" MouseMove="ContinueDrag"
+                  MouseLeftButtonUp="EndDrag" LostMouseCapture="CancelDrag">
+              <Image x:Name="Preview" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False"/>
+              <Path x:Name="Shade" Fill="#97080C14" IsHitTestVisible="False" Visibility="Hidden"/>
+              <Path x:Name="Contrast" Stroke="#D008151F" IsHitTestVisible="False"/>
+              <Path x:Name="Outline" Stroke="{StaticResource Mint}" IsHitTestVisible="False"/>
+            </Grid>
+          </Viewbox>
+        </Grid>
+      </Border>
+    </DockPanel>
+  </Border>
+</Window>

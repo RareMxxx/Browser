@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../AnalysisApi.cs" Link="AnalysisApi.cs" />
+    <Compile Include="../../AnalysisConnection.cs" Link="AnalysisConnection.cs" />
+    <Compile Include="../../RegionCrop.cs" Link="RegionCrop.cs" />
+  </ItemGroup>
+</Project>
