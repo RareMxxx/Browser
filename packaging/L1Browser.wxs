@@ -1,0 +1,30 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="L1 Browser" Manufacturer="L1 Browser" Version="$(var.Version)"
+           UpgradeCode="D406A999-CC9E-47DF-BD11-73952AE91F59"
+           Scope="perUser" InstallerVersion="500" Compressed="yes">
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of L1 Browser is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="none" />
+    <Icon Id="L1.ico" SourceFile="$(var.Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="L1.ico" />
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="L1Browser">
+          <Component Id="Browser" Guid="03BBA244-FBD8-4D0A-AE88-79BD8357DEDC" Bitness="always64">
+            <File Id="BrowserExe" Name="L1Browser.exe" Source="$(var.Exe)" />
+            <File Id="InstallMarker" Name="installed.flag" Source="$(var.Marker)" />
+            <Shortcut Id="StartMenu" Name="L1 Browser" Directory="ProgramMenuFolder"
+                      Target="[#BrowserExe]" WorkingDirectory="INSTALLFOLDER" Icon="L1.ico" />
+            <RegistryValue Root="HKCU" Key="Software\L1Browser" Name="InstallDir"
+                           Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+            <RemoveFolder Id="RemoveAppDirectory" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="L1Browser" Title="L1 Browser" Level="1">
+      <ComponentRef Id="Browser" />
+    </Feature>
+  </Package>
+</Wix>

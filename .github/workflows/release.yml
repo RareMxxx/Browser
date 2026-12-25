@@ -1,0 +1,78 @@
+name: L1 Browser release
+on:
+  push:
+    branches: [main]
+    paths: [L1Browser.csproj]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: l1-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content -Raw L1Browser.csproj)).Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable version' }
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+      - name: Test sessions and filtering
+        run: dotnet run --project tests/SessionTests -c Release
+      - name: Test WebView2
+        run: dotnet run --project tests/FilterTests -c Release
+      - name: Publish Windows x64
+        run: dotnet publish L1Browser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
+      - name: Package per-user MSI and portable ZIP
+        shell: pwsh
+        run: |
+          dotnet tool install wix --version 5.0.2 --tool-path .tools/wix
+          ./packaging/Package.ps1 -Output dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            dist/L1Browser.exe
+            dist/L1Browser-x64.msi
+            dist/L1Browser-portable-x64.zip
+          if-no-files-found: error
+          retention-days: 2
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Version $TAG already published"
+            exit 0
+          fi
+          sha256sum L1Browser.exe L1Browser-x64.msi L1Browser-portable-x64.zip > SHA256SUMS.txt
+          gh release create "$TAG" L1Browser.exe L1Browser-x64.msi L1Browser-portable-x64.zip SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "L1 Browser $TAG" --generate-notes
