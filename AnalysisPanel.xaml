@@ -73,7 +73,7 @@
     <DockPanel>
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
         <Button DockPanel.Dock="Right" ToolTip="Закрыть и очистить" Content="&#xE711;" Click="Close_Click" FontSize="12"/>
-        <Button x:Name="Config" DockPanel.Dock="Right" ToolTip="Ключ и модель" Content="&#xE713;" Click="Config_Click"/>
+        <Button x:Name="Config" DockPanel.Dock="Right" ToolTip="Режим ИИ и модель" Content="&#xE713;" Click="Config_Click"/>
         <Button x:Name="Clear" DockPanel.Dock="Right" ToolTip="Очистить анализ" Content="&#xE74D;" Click="Clear_Click"/>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Path Data="{StaticResource Sparkle}" Fill="{StaticResource Mint}" Width="20" Height="20" Stretch="Uniform"/>
@@ -86,19 +86,28 @@
       </Border>
       <ScrollViewer x:Name="Settings" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
         <StackPanel Margin="0,8,3,0">
-          <TextBlock Text="Подключение OpenAI" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
-          <TextBlock Style="{StaticResource Label}" Text="Запросы оплачиваются с вашего баланса API. Браузер передаёт ключ только в OpenAI."/>
+          <TextBlock Text="Свой API" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+          <TextBlock Style="{StaticResource Label}" Text="Провайдер получит ключ, вопрос и материал. Возможна оплата по его тарифам."/>
+          <UniformGrid Columns="2" Margin="0,12,0,0">
+            <Button Content="OpenAI" Style="{StaticResource Action}" Margin="0,0,4,0"
+                    Click="UseOpenAI" ToolTip="Подставить настройки OpenAI"/>
+            <Button Content="DeepSeek" Style="{StaticResource Action}" Margin="4,0,0,0"
+                    Click="UseDeepSeek" ToolTip="Подставить адрес и модель DeepSeek Flash"/>
+          </UniformGrid>
+          <TextBlock Text="Адрес API" Margin="0,12,0,7" FontWeight="SemiBold"/>
+          <TextBox x:Name="ApiAddress" Style="{StaticResource Editor}" AcceptsReturn="False" MaxLength="1024" AutomationProperties.Name="Адрес API"/>
+          <TextBlock Style="{StaticResource Label}" Margin="0,5,0,0" Text="Для OpenAI оставьте пустым. Для другого сервиса укажите HTTPS-адрес до /chat/completions включительно."/>
           <TextBlock Text="Ключ API" Margin="0,18,0,7" FontWeight="SemiBold"/>
           <PasswordBox x:Name="Secret" MaxLength="1024" Background="#10161F" BorderBrush="#3B4859" Padding="8"
-                       Foreground="White" CaretBrush="White" AutomationProperties.Name="Ключ API OpenAI"/>
+                       Foreground="White" CaretBrush="White" AutomationProperties.Name="Ключ API"/>
           <TextBlock x:Name="KeyState" Margin="0,5,0,0" Style="{StaticResource Label}"/>
           <CheckBox x:Name="Remember" Margin="0,14,0,4" Foreground="White" VerticalContentAlignment="Center"
                     Content="Сохранить ключ на этом ПК"/>
           <TextBlock Style="{StaticResource Label}" Text="Windows зашифрует ключ для вашей учётной записи. Без галочки он действует до закрытия браузера."/>
           <TextBlock Text="Модель" Margin="0,18,0,7" FontWeight="SemiBold"/>
           <TextBox x:Name="Model" Style="{StaticResource Editor}" AcceptsReturn="False" MaxLength="100" TextWrapping="NoWrap"
-                   VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Модель OpenAI"/>
-          <TextBlock Style="{StaticResource Label}" Margin="0,6,0,12" Text="Для анализа области нужна модель с поддержкой изображений."/>
+                   VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Модель API"/>
+          <CheckBox x:Name="Vision" Content="Модель поддерживает изображения" Foreground="White" Margin="0,10,0,12"/>
           <UniformGrid Columns="2">
             <Button Content="Применить" Style="{StaticResource Primary}" Margin="0,0,4,0" Click="ApplyKey"/>
             <Button Content="Назад" Style="{StaticResource Action}" Margin="4,0,0,0" Click="Config_Click"/>
@@ -135,7 +144,7 @@
                   <TextBlock Text="Страница"/>
                 </StackPanel>
               </Button>
-              <Button Style="{StaticResource Action}" Click="Region_Click" Margin="4,0,0,0" ToolTip="Выделить прямоугольник мышью">
+              <Button x:Name="RegionButton" ToolTipService.ShowOnDisabled="True" Style="{StaticResource Action}" Click="Region_Click" Margin="4,0,0,0" ToolTip="Выделить прямоугольник мышью">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE7A8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,7,0" VerticalAlignment="Center"/>
                   <TextBlock Text="Область"/>
@@ -145,7 +154,7 @@
             <StackPanel x:Name="Intro" Margin="2,24,2,0">
               <TextBlock FontSize="16" FontWeight="SemiBold" Text="Что разобрать?"/>
               <TextBlock Margin="0,10,0,8" Style="{StaticResource Label}" Text="«Страница» возьмёт текст, в том числе ниже видимой части. Лишнее можно удалить перед отправкой."/>
-              <TextBlock Style="{StaticResource Label}" Text="«Область» позволит обвести график, таблицу или любой фрагмент страницы мышью."/>
+              <TextBlock x:Name="RegionHelp" Style="{StaticResource Label}" Text="«Область» позволит обвести график, таблицу или любой фрагмент страницы мышью."/>
             </StackPanel>
             <StackPanel x:Name="Snapshot" Visibility="Collapsed" Margin="0,13,0,0">
               <DockPanel>
@@ -184,11 +193,11 @@
           </Grid>
           <DockPanel Margin="0,9,0,0">
             <Button DockPanel.Dock="Right" x:Name="Send" Style="{StaticResource Primary}" Click="Send_Click" Padding="13,0" ToolTip="Ctrl+Enter"/>
-            <Button x:Name="Connection" Click="Config_Click" HorizontalAlignment="Left" ToolTip="Ключ API и модель" Margin="0,0,6,0">
+            <Button x:Name="Connection" Click="Config_Click" HorizontalAlignment="Left" ToolTip="Режим ИИ и модель" Margin="0,0,6,0">
               <TextBlock x:Name="ConnectionName" FontFamily="Segoe UI" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="#B2C7D7"/>
             </Button>
           </DockPanel>
-          <TextBlock x:Name="Disclosure" Style="{StaticResource Label}" FontSize="12" Margin="0,7,0,0" Text="Вопрос и материал уйдут в OpenAI по кнопке «Отправить» или Ctrl+Enter в поле вопроса."/>
+          <TextBlock x:Name="Disclosure" Style="{StaticResource Label}" FontSize="12" Margin="0,7,0,0" Text=""/>
         </StackPanel>
       </Grid>
     </DockPanel>

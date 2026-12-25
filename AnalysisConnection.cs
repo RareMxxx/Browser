@@ -8,23 +8,24 @@ namespace L1Browser;
 internal sealed class AnalysisConnection(string dataFolder)
 {
     private readonly string _file = Path.Combine(dataFolder, "openai.dpapi");
-    private record Credentials(string Key, string Model);
+    private record Credentials(string Key, string Model, bool SupportsImages = false, string Endpoint = "");
     private Credentials? _active;
 
+    internal bool SupportsImages => _active?.SupportsImages == true;
+    internal string Endpoint => _active?.Endpoint ?? "";
     internal bool Saved => File.Exists(_file);
     internal bool Connected => _active != null;
     internal string Model => _active?.Model ?? AnalysisApi.DefaultModel;
-    internal string Key => _active?.Key ?? throw new InvalidOperationException("Сначала укажите ключ OpenAI.");
+    internal string Key => _active?.Key ?? throw new InvalidOperationException("Сначала укажите ключ API.");
 
-    private static Credentials Validate(string key, string model)
+    private static Credentials Validate(string key, string model, bool supportsImages, string endpoint)
     {
+        endpoint = AnalysisApi.ValidateEndpoint(endpoint);
         key = key.Trim();
-        model = model.Trim();
+        model = AnalysisApi.ValidateModel(model);
         if (key.Length is < 10 or > 1024 || key.Any(c => c < 33 || c > 126))
-            throw new InvalidOperationException("Проверьте ключ OpenAI. В нём не должно быть пробелов и переносов строки.");
-        if (model.Length is 0 or > 100 || model.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '-' or '_' or ':')))
-            throw new InvalidOperationException("Введите идентификатор модели, например " + AnalysisApi.DefaultModel + ".");
-        return new(key, model);
+            throw new InvalidOperationException("Проверьте ключ API. В нём не должно быть пробелов и переносов строки.");
+        return new(key, model, supportsImages, endpoint);
     }
 
     internal void Load()
@@ -35,14 +36,20 @@ internal sealed class AnalysisConnection(string dataFolder)
         try
         {
             var stored = JsonSerializer.Deserialize<Credentials>(plain);
-            _active = Validate(stored?.Key ?? "", stored?.Model ?? "");
+            _active = Validate(stored?.Key ?? "", stored?.Model ?? "", stored?.SupportsImages == true, stored?.Endpoint ?? "");
         }
         finally { CryptographicOperations.ZeroMemory(plain); }
     }
 
-    internal void Apply(string key, string model, bool remember)
+    internal void Apply(string key, string model, bool remember, string endpoint = "", bool supportsImages = false)
     {
-        var credentials = Validate(key.Length == 0 ? Key : key, model);
+        if (key.Length == 0 && endpoint.Trim() != Endpoint)
+            throw new InvalidOperationException("Для нового адреса введите ключ заново.");
+        Save(Validate(key.Length == 0 ? Key : key, model, supportsImages, endpoint), remember);
+    }
+
+    private void Save(Credentials credentials, bool remember)
+    {
         if (remember)
         {
             Directory.CreateDirectory(dataFolder);
@@ -61,13 +68,19 @@ internal sealed class AnalysisConnection(string dataFolder)
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
         }
-        else if (Saved) File.Delete(_file);
+        else RemoveSaved();
         _active = credentials;
+    }
+
+    private void RemoveSaved()
+    {
+        try { File.Delete(_file); }
+        catch (DirectoryNotFoundException) { }
     }
 
     internal void Forget()
     {
+        RemoveSaved();
         _active = null;
-        if (Saved) File.Delete(_file);
     }
 }

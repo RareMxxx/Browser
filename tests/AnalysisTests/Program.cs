@@ -89,7 +89,41 @@ picture = true;
 await Ask(null, png, model: "test-model");
 Check(client.DefaultRequestHeaders.Authorization == null, "Client headers changed");
 
+mock.Respond = async (request, ct) =>
+{
+    Check(request.RequestUri?.AbsoluteUri == "https://example.org/v1/chat/completions", "Custom URL");
+    Check(request.Headers.Authorization?.Parameter == key, "Custom authorization");
+    using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+    var messages = body.RootElement.GetProperty("messages");
+    Check(messages[0].GetProperty("role").GetString() == "system", "Chat instructions");
+    Check(messages[1].GetProperty("content")[1].GetProperty("text").GetString() == page, "Chat source");
+    return Reply("""{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Ответ"}}]}""");
+};
+Check(await AnalysisApi.AskAsync(key, "vendor/test", question, page, null, default, client,
+    "https://example.org/v1/chat/completions") == "Ответ", "Custom response");
+mock.Respond = async (request, ct) =>
+{
+    Check(request.RequestUri?.AbsoluteUri == "https://api.deepseek.com/chat/completions", "DeepSeek endpoint");
+    Check(request.Headers.Authorization?.Parameter == key, "DeepSeek authorization");
+    string raw = await request.Content!.ReadAsStringAsync(ct);
+    Check(!raw.Contains(key), "Key in chat payload");
+    using var body = JsonDocument.Parse(raw);
+    var root = body.RootElement;
+    Check(root.GetProperty("model").GetString() == "deepseek-flash" && !root.TryGetProperty("tools", out _), "Flash request");
+    var parts = root.GetProperty("messages")[1].GetProperty("content");
+    Check(parts.GetArrayLength() == 2 && parts[0].GetProperty("text").GetString() == question, "Chat question");
+    Check(parts[1].GetProperty("type").GetString() == "image_url" && !parts[1].TryGetProperty("text", out _) &&
+        parts[1].GetProperty("image_url").GetProperty("url").GetString() == "data:image/png;base64," +
+        Convert.ToBase64String(png), "Chat crop only");
+    return Reply("""{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"График"}}]}""");
+};
+Check(await AnalysisApi.AskAsync(key, AnalysisApi.DeepSeekModel, question, null, png, default, client,
+    AnalysisApi.DeepSeekEndpoint) == "График", "Chat image response");
 mock.Respond = (_, _) => throw new Exception("Validation should happen locally");
+foreach (string invalid in new[] { "http://example.org/chat/completions", "https://example.org/v1",
+    "https://user@example.org/chat/completions", "https://example.org/chat/completions?key=1",
+    "https://example.org/chat/completions#fragment", "/chat/completions" })
+    await Reject(() => AnalysisApi.AskAsync(key, "model", question, page, null, default, client, invalid));
 await Reject(() => Ask(null));
 await Reject(() => Ask(page, png));
 await Reject(() => Ask(" "));
@@ -155,7 +189,7 @@ var directory = Directory.CreateTempSubdirectory("L1-analysis-");
 try
 {
     var connection = new AnalysisConnection(directory.FullName);
-    Check(!connection.Connected && !connection.Saved && connection.Model == AnalysisApi.DefaultModel, "Disconnected");
+    Check(!connection.SupportsImages && !connection.Connected && !connection.Saved && connection.Model == AnalysisApi.DefaultModel, "Disconnected");
     connection.Apply(key, AnalysisApi.DefaultModel, false);
     Check(connection.Connected && !connection.Saved && connection.Key == key && !directory.EnumerateFiles().Any(), "Memory only");
     connection.Apply("", "test-model", true);
@@ -171,8 +205,35 @@ try
     reopened.Apply("", AnalysisApi.DefaultModel, false);
     Check(reopened.Key == key && !reopened.Saved && !directory.EnumerateFiles().Any(), "Stop saving");
     reopened.Apply("", "test-model", true);
-    reopened.Forget();
-    Check(!reopened.Saved && !reopened.Connected && !directory.EnumerateFiles().Any(), "Forget");
+    reopened.Apply("", "vision", true, supportsImages: true);
+    var local = new AnalysisConnection(directory.FullName);
+    local.Load();
+    Check(local.SupportsImages && local.Key == key, "Image support restored");
+    await Reject(() => Task.Run(() => local.Apply("", "test", true, "https://example.org/v1/chat/completions")));
+    await Reject(() => Task.Run(() => local.Apply(key, "test", true, "http://example.org/v1/chat/completions")));
+    await Reject(() => Task.Run(() => local.Apply("", "https://wrong.model", true)));
+    string otherKey = "other_" + Guid.NewGuid().ToString("N");
+    local.Apply(otherKey, "vendor/test", true, "https://example.org/v1/chat/completions");
+    Check(!local.SupportsImages && local.Endpoint.Contains("example.org"), "Custom endpoint");
+    var custom = new AnalysisConnection(directory.FullName);
+    custom.Load();
+    Check(custom.Key == otherKey && custom.Endpoint == local.Endpoint && custom.Model == local.Model &&
+        !custom.SupportsImages, "Restore custom endpoint and key");
+    await Reject(() => Task.Run(() => custom.Apply("", AnalysisApi.DefaultModel, true)), "заново");
+    Check(custom.Key == otherKey && custom.Endpoint == local.Endpoint, "Failed switch keeps the previous credentials");
+    custom.Apply(key, AnalysisApi.DefaultModel, true);
+    Check(custom.Endpoint == "" && custom.Key == key && !custom.SupportsImages, "Back to OpenAI");
+    custom.Forget();
+    Check(!custom.Saved && !custom.Connected && !directory.EnumerateFiles().Any(), "Forget");
+
+    // Load the two-field credential from 1.3.0 without enabling screenshots or changing the destination.
+    byte[] legacy = JsonSerializer.SerializeToUtf8Bytes(new { Key = key, Model = "legacy-model" });
+    File.WriteAllBytes(Path.Combine(directory.FullName, "openai.dpapi"),
+        ProtectedData.Protect(legacy, null, DataProtectionScope.CurrentUser));
+    custom.Load();
+    Check(custom.Key == key && custom.Model == "legacy-model" && custom.Endpoint == "" &&
+        !custom.SupportsImages, "Upgrade from 1.3.0");
+    custom.Forget();
 }
 finally { directory.Delete(recursive: true); }
 

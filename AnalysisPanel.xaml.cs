@@ -38,6 +38,13 @@ internal partial class AnalysisPanel : UserControl
     public AnalysisPanel()
     {
         InitializeComponent();
+        Model.TextChanged += (_, _) => Vision.IsChecked = false;
+        ApiAddress.TextChanged += (_, _) =>
+        {
+            Vision.IsChecked = false;
+            Secret.Clear();
+            UpdateKeyHint();
+        };
         Prompt.TextChanged += (_, _) => Hint.Visibility = Prompt.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         Refresh();
     }
@@ -98,10 +105,20 @@ internal partial class AnalysisPanel : UserControl
         Clear.IsEnabled = Config.IsEnabled = Connection.IsEnabled = SourceButton.IsEnabled =
             Modes.IsEnabled = Presets.IsEnabled = Prompt.IsEnabled = !Busy;
         Document.IsReadOnly = Busy;
-        Send.Content = Busy ? "Отменить" : !_connection.Connected ? "Указать ключ" : "Отправить";
-        ConnectionName.Text = _connection.Connected ? _connection.Model : "OpenAI";
-        ConnectionName.ToolTip = _connection.Model;
+        Send.Content = Busy ? "Отменить" : _connection.Connected ? "Отправить" : "Настроить API";
+        ConnectionName.Text = _connection.Connected ? _connection.Model : "Свой API";
+        string host = _connection.Endpoint == "" ? "OpenAI" : new Uri(_connection.Endpoint).Host;
+        ConnectionName.ToolTip = _connection.Connected ? host + " · " + _connection.Model : "Настроить API";
+        Disclosure.Text = _connection.Connected
+            ? $"Вопрос и материал получит {host} по кнопке «Отправить» или Ctrl+Enter."
+            : "Для анализа укажите свой ключ API и модель.";
+        RegionButton.IsEnabled = _connection.SupportsImages;
+        RegionButton.Opacity = _connection.SupportsImages ? 1 : .45;
+        RegionHelp.Text = _connection.SupportsImages ? "«Область» позволяет выделить фрагмент страницы мышью." : TextOnly;
+        RegionButton.ToolTip = RegionHelp.Text;
     }
+
+    private const string TextOnly = "Включён режим «Только текст». Для снимков отметьте «Модель поддерживает изображения» в настройках ИИ.";
 
     private void ClearSource()
     {
@@ -133,6 +150,7 @@ internal partial class AnalysisPanel : UserControl
     {
         ClearSource();
         Prompt.Clear();
+        Refresh();
         ShowMessage();
     }
 
@@ -150,6 +168,16 @@ internal partial class AnalysisPanel : UserControl
     internal async void Prepare(BrowserPane? pane, bool region)
     {
         if (Busy) return;
+        if (region)
+        {
+            if (!_loadedKey) Open();
+            if (!_connection.SupportsImages)
+            {
+                if (pane != null && !IsVisible) RevealRequested?.Invoke(pane);
+                ShowMessage(TextOnly);
+                return;
+            }
+        }
         using var operation = _operation = new CancellationTokenSource();
         var ct = operation.Token;
         HideSettings();
@@ -180,7 +208,7 @@ internal partial class AnalysisPanel : UserControl
                 image = await Task.Run(() => ScaleForAnalysis(image), ct);
             }
             else if (string.IsNullOrWhiteSpace(page.Text))
-                throw new InvalidOperationException("Текст страницы недоступен. Выберите область мышью.");
+                throw new InvalidOperationException(_connection.SupportsImages ? "Текст страницы недоступен. Выберите область мышью." : "На странице нет доступного текста.");
 
             ct.ThrowIfCancellationRequested();
             if (pane.AnalysisRevision != revision || !pane.ReadyForAnalysis)
@@ -199,7 +227,7 @@ internal partial class AnalysisPanel : UserControl
             {
                 Crop.Source = image;
                 Summary.Text = $"Область · {image.PixelWidth} × {image.PixelHeight} пикс.";
-                PreviewAdvice.Text = "В OpenAI уйдёт этот фрагмент. Проверьте, нет ли на нём личных данных.";
+                PreviewAdvice.Text = "Для анализа выбран этот фрагмент. Проверьте, нет ли на нём личных данных.";
             }
             else
             {
@@ -289,6 +317,7 @@ internal partial class AnalysisPanel : UserControl
         if (Busy) { _operation!.Cancel(); return; }
         if (!_connection.Connected) { ShowSettings(); return; }
         BitmapSource? image = Crop.Source as BitmapSource;
+        if (image != null && !_connection.SupportsImages) { ShowMessage(TextOnly); return; }
         string? text = image == null ? PageText : null;
         if (image == null && string.IsNullOrWhiteSpace(text))
         {
@@ -305,14 +334,15 @@ internal partial class AnalysisPanel : UserControl
         using var operation = _operation = new CancellationTokenSource();
         var ct = operation.Token;
         Refresh();
-        ShowMessage("Жду ответ OpenAI…");
+        ShowMessage("Жду ответ API…");
         try
         {
             var bytes = image == null ? null : await Task.Run(() => Encode(image), ct);
             ct.ThrowIfCancellationRequested();
             SyncSource?.Invoke();
             if (!SourceMatches) throw new InvalidOperationException(StaleSource);
-            string response = await AnalysisApi.AskAsync(_connection.Key, _connection.Model, question, text, bytes, ct);
+            string response = await AnalysisApi.AskAsync(_connection.Key, _connection.Model, question, text, bytes, ct,
+                    endpoint: _connection.Endpoint);
             ct.ThrowIfCancellationRequested();
             SetPreview(false);
             Answer.Text = response;
@@ -326,7 +356,7 @@ internal partial class AnalysisPanel : UserControl
             if (_operation == operation) ShowMessage("Ожидание ответа отменено.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException or IOException
-            or ArgumentException or NotSupportedException)
+            or ArgumentException or NotSupportedException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
         {
             if (_operation == operation)
                 ShowMessage(ex is InvalidOperationException ? ex.Message : "Не удалось отправить запрос.");
@@ -362,6 +392,25 @@ internal partial class AnalysisPanel : UserControl
         else ShowSettings();
     }
 
+    private void UpdateKeyHint()
+    {
+        KeyState.Text = !_connection.Connected ? "Вставьте личный ключ API."
+            : ApiAddress.Text.Trim() != _connection.Endpoint ? "Для нового адреса введите ключ заново."
+            : "Чтобы оставить текущий ключ, не заполняйте поле.";
+    }
+
+    private void UseOpenAI(object sender, RoutedEventArgs e) => UseProvider("", AnalysisApi.DefaultModel);
+    private void UseDeepSeek(object sender, RoutedEventArgs e) =>
+        UseProvider(AnalysisApi.DeepSeekEndpoint, AnalysisApi.DeepSeekModel);
+
+    private void UseProvider(string endpoint, string model)
+    {
+        if (ApiAddress.Text != endpoint) ApiAddress.Text = endpoint;
+        if (Model.Text != model) Model.Text = model;
+        ShowMessage();
+        Secret.Focus();
+    }
+
     private void ShowSettings()
     {
         ShowMessage();
@@ -369,9 +418,11 @@ internal partial class AnalysisPanel : UserControl
         Settings.Visibility = Visibility.Visible;
         Settings.ScrollToTop();
         Remember.IsChecked = _connection.Saved;
+        ApiAddress.Text = _connection.Endpoint;
         Model.Text = _connection.Model;
         Forget.Visibility = _connection.Connected || _connection.Saved ? Visibility.Visible : Visibility.Collapsed;
-        KeyState.Text = _connection.Connected ? "Чтобы оставить текущий ключ, не заполняйте поле." : "Вставьте личный ключ OpenAI.";
+        UpdateKeyHint();
+        Vision.IsChecked = _connection.SupportsImages;
         Secret.Focus();
     }
 
@@ -396,7 +447,11 @@ internal partial class AnalysisPanel : UserControl
 
     private void ApplyKey(object sender, RoutedEventArgs e)
     {
-        if (!TryKeyChange(() => _connection.Apply(Secret.Password, Model.Text, Remember.IsChecked == true))) return;
+        bool changingProvider = _connection.Connected && ApiAddress.Text.Trim() != _connection.Endpoint;
+        if (!TryKeyChange(() => _connection.Apply(Secret.Password, Model.Text, Remember.IsChecked == true,
+            ApiAddress.Text, Vision.IsChecked == true))) return;
+        if (changingProvider || (!_connection.SupportsImages && Crop.Source != null)) ClearSource();
+        if (changingProvider) Prompt.Clear();
         HideSettings();
         Refresh();
         Prompt.Focus();
@@ -407,6 +462,8 @@ internal partial class AnalysisPanel : UserControl
         if (TryKeyChange(_connection.Forget))
         {
             HideSettings();
+            ClearSource();
+            Prompt.Clear();
             ShowMessage("Ключ удалён.");
         }
         Refresh();
