@@ -40,6 +40,7 @@ public partial class MainWindow : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height * .92);
         _session = BrowserSession.Load(_file);
         Hotkey.Normalize(_session);
+        SetupAnalysis();
         _save.Tick += (_, _) => SaveNow();
         _edge.Tick += (_, _) => CheckEdge();
         foreach (var state in _session.Tabs)
@@ -82,6 +83,8 @@ public partial class MainWindow : Window
         _closing = true;
         _edge.Stop();
         _buttons.Stop();
+        _sourceTimer.Stop();
+        Assistant.Reset();
         SaveNow();
         foreach (var workspace in _loaded.Values) workspace.Dispose();
         base.OnClosed(e);
@@ -101,6 +104,7 @@ public partial class MainWindow : Window
         selected.HideBars(HideChrome || _session.HideAddresses);
         selected.Visibility = Visibility.Visible;
         Tabs.ScrollIntoView(state);
+        RefreshAnalysisSource();
         SaveSoon();
     }
 
@@ -184,6 +188,7 @@ public partial class MainWindow : Window
         Tabs.Tag = $"Закрыть вкладку ({ShortcutName("close")})";
         RestorePane.ToolTip = $"Вернуть сетку ({ShortcutName("expand")})";
         FullScreen.ToolTip = $"На весь экран ({ShortcutName("full")}) · Выход — Esc";
+        Analyze.ToolTip = $"Анализ страницы или области ({ShortcutName("analysis")})";
         Eye.Text = hidden ? "\uED1A" : "\uE7B3";
         Addresses.Background = hidden ? Brushes.Transparent : new SolidColorBrush(Color.FromRgb(34, 53, 53));
         Addresses.Foreground = hidden ? Brushes.LightGray : (Brush)FindResource("Mint");
@@ -263,6 +268,8 @@ public partial class MainWindow : Window
             "bookmark" => pane.ToggleBookmark,
             "reload" => pane.ReloadPage,
             "shot" => () => BrowserUtilities.Screenshot(pane.Core),
+            "analysis" => () => ToggleAnalysis(pane),
+            "region" => () => AnalyzePane(pane, true),
             _ => (mods, key) switch
             {
                 (ModifierKeys.Control, Key.OemPlus or Key.Add) => () => pane.Zoom(1),
@@ -289,7 +296,18 @@ public partial class MainWindow : Window
 
     private void Shortcut(object sender, KeyEventArgs e)
     {
-        if (_closing || Tabs.SelectedIndex < 0 || HandlePaneShortcut(Current.Active, e)) return;
+        if (_closing || Tabs.SelectedIndex < 0) return;
+        if (Assistant.IsKeyboardFocusWithin)
+        {
+            Key pressed = e.Key == Key.System ? e.SystemKey : e.Key;
+            switch (Hotkey.Match(_session, pressed, Keyboard.Modifiers))
+            {
+                case "analysis": DispatchShortcut(e, CloseAnalysis); break;
+                case "region": DispatchShortcut(e, () => Assistant.PrepareSelected(true)); break;
+            }
+            return;
+        }
+        if (HandlePaneShortcut(Current.Active, e)) return;
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = Keyboard.Modifiers;
         Action? action = Hotkey.Match(_session, key, mods) switch

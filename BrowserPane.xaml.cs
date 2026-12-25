@@ -229,6 +229,7 @@ public partial class BrowserPane : UserControl, IDisposable
                 return;
             }
             tab.Loading = true;
+            if (tab == ActiveTab) AnalysisRevision++;
             if (tab == ActiveTab)
             {
                 _refresh.Stop();
@@ -259,6 +260,7 @@ public partial class BrowserPane : UserControl, IDisposable
             if (Address.WebUri(core.Source) is not { } uri) return;
             SetTabUrl(tab, uri.AbsoluteUri);
             if (tab != ActiveTab) return;
+            AnalysisRevision++;
             if (!Location.IsKeyboardFocused) Location.Text = Url;
             UpdateButtons();
         };
@@ -353,6 +355,7 @@ public partial class BrowserPane : UserControl, IDisposable
 
     private void ReleaseView(LiveTab tab)
     {
+        if (tab == ActiveTab) AnalysisRevision++;
         if (tab == ActiveTab) _refresh.Stop();
         tab.Loading = tab.Playing = false;
         tab.Blocker?.Dispose();

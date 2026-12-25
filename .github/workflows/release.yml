@@ -35,6 +35,8 @@ jobs:
           "tag=v$version" >> $env:GITHUB_OUTPUT
       - name: Test sessions and filtering
         run: dotnet run --project tests/SessionTests -c Release
+      - name: Test AI requests, credentials and image selection offline
+        run: dotnet run --project tests/AnalysisTests -c Release
       - name: Ensure WebView2 Runtime is installed
         shell: pwsh
         run: |

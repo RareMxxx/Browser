@@ -279,6 +279,12 @@ public partial class BrowserPane
                 icon: saved ? "\uE735" : "\uE734").InputGestureText = KeyHint("bookmark");
             Item("Снимок всей страницы", () => BrowserUtilities.Screenshot(Core),
                 icon: "\uE722").InputGestureText = KeyHint("shot");
+            if (Application.Current.MainWindow is MainWindow main)
+            {
+                Item("Анализ страницы с ИИ", () => main.AnalyzePane(this, false), icon: "\uE8A5");
+                Item("Выделить область для ИИ", () => main.AnalyzePane(this, true),
+                    icon: "\uE7A8").InputGestureText = KeyHint("region");
+            }
             Item("Перевести на русский", () => MainWindow.Translate(this), icon: "\uE8C1");
         }
         if (menu.HasItems) menu.Items.Add(new Separator());

@@ -40,6 +40,7 @@ public partial class Workspace : UserControl, IDisposable
                 foreach (var pane in _panes.Where(p => !p.IsVisible)) pane.SetSleeping(true);
         };
         _scroll.Tick += SyncScrollTick;
+        SizeChanged += (_, e) => { if (e.WidthChanged) FitColumns(); };
         IsVisibleChanged += (_, _) =>
         {
             RefreshSleep();
@@ -186,6 +187,15 @@ public partial class Workspace : UserControl, IDisposable
 
     private static GridLength Star(double value) => new(value, GridUnitType.Star);
 
+    private void FitColumns()
+    {
+        int count = IsExpanded ? 1 : ColumnCount;
+        double available = ActualWidth - (count - 1) * Math.Clamp(_session.DividerSize, 1, 16);
+        double min = ActualWidth <= 0 ? 200 : Math.Clamp(Math.Floor(available / count), 0, 200);
+        for (int c = 0; c < _columns.Length; c++)
+            Layout.ColumnDefinitions[c * 2].MinWidth = (IsExpanded ? c == ColumnOf(_active) : c < count) ? min : 0;
+    }
+
     private void ApplySizes()
     {
         // With six panes the third column takes its share first. LeftFraction
@@ -201,7 +211,6 @@ public partial class Workspace : UserControl, IDisposable
         {
             bool visible = IsExpanded ? c == ColumnOf(_active) : c < ColumnCount;
             var col = Layout.ColumnDefinitions[c * 2];
-            col.MinWidth = visible ? 200 : 0;
             col.Width = visible ? Star(IsExpanded ? 1 : widths[c]) : new GridLength(0);
             bool split = visible && !IsExpanded && (_state.Count >= 4 || (_state.Count == 3 && c == 1));
             var rows = _columns[c].RowDefinitions;
@@ -212,6 +221,7 @@ public partial class Workspace : UserControl, IDisposable
             SetDivider(_rowSplitters[c], split, gap);
         }
 
+        FitColumns();
         SetDivider(ColumnA, !IsExpanded && ColumnCount > 1, gap);
         SetDivider(ColumnB, !IsExpanded && ColumnCount > 2, gap);
         Layout.ColumnDefinitions[1].Width = new GridLength(ColumnA.Visibility == Visibility.Visible ? gap : 0);

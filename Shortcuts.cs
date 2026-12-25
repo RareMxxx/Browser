@@ -19,6 +19,8 @@ internal sealed record Hotkey(string Id, string Title, Key Key, ModifierKeys Mod
         new("mute", "Звук панели", Key.M, C | S),
         new("reload", "Обновить страницу", Key.R, C),
         new("shot", "Снимок всей страницы", Key.S, C | S),
+        new("analysis", "Открыть или закрыть ИИ", Key.I, C | A),
+        new("region", "Выбрать область для ИИ", Key.S, C | A),
         new("bookmark", "Добавить в закладки", Key.D, C),
         new("bookmarks", "Закладки", Key.O, C | S),
         new("history", "История", Key.H, C),

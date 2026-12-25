@@ -128,6 +128,7 @@ public partial class BrowserPane
 
     private void DisplayCurrent(bool focus)
     {
+        AnalysisRevision++;
         _refresh.Stop();
         var tab = ActiveTab;
         tab.InactiveSince = 0;

@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Application.Resources>
     <SolidColorBrush x:Key="Mint" Color="#92E7CE"/>
+    <Geometry x:Key="Sparkle">M8,3 Q9.5,10 16,11 Q9.5,12 8,19 Q6.5,12 0,11 Q6.5,10 8,3 Z M16,0 Q16.8,3.2 20,4 Q16.8,4.8 16,8 Q15.2,4.8 12,4 Q15.2,3.2 16,0 Z</Geometry>
     <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
       <Setter Property="Template">
         <Setter.Value>
