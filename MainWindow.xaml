@@ -48,7 +48,7 @@
       <Border Width="24" Height="24" Background="{StaticResource Mint}" CornerRadius="5.5" Margin="15,0,16,0">
         <Path Fill="#10151D" Data="M5.5,6 H9.5 L8,14.5 H13 L12.4,18 H3.4 Z M11.9,8.5 L16.55,6 H20.6 L18.5,18 H14.5 L15.92,9.95 L11.25,12.4 Z"/>
       </Border>
-      <Grid Grid.Column="1" HorizontalAlignment="Left" Margin="0,0,48,0">
+      <Grid Grid.Column="1" HorizontalAlignment="Left" Margin="0,0,26,0">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="Auto"/>
@@ -82,9 +82,16 @@
       <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,5,0" WindowChrome.IsHitTestVisibleInChrome="True">
         <TextBlock x:Name="SaveWarning" Foreground="#FFB391" Text="Не сохранено" VerticalAlignment="Center"
                    ToolTip="Не удалось записать сеанс в папку L1Browser" Visibility="Collapsed"/>
-        <Button Width="36" ToolTip="Выровнять все панели" Click="Equalize_Click">
-          <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3"
-                StrokeLineJoin="Round" Data="M0,0H16V14H0Z M8,0V14 M0,7H16"/>
+        <Button x:Name="RestorePane" Width="34" Content="&#xE923;" ToolTip="Вернуть сетку (Ctrl+Enter)"
+                Visibility="Collapsed" Click="RestorePane_Click" Foreground="{StaticResource Mint}"/>
+        <Button x:Name="LayoutButton" ToolTip="Раскладка и шаблоны" Click="Layout_Click" Padding="8,0">
+          <StackPanel Orientation="Horizontal">
+            <Path x:Name="Diagram" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                  StrokeThickness="1.3" StrokeLineJoin="Round" Data="M0,0H18V14H0Z M9,0V14 M0,7H18"/>
+            <TextBlock x:Name="LockSymbol" Text="&#xE72E;" FontSize="11" Margin="6,0,0,0"
+                       VerticalAlignment="Center" Visibility="Collapsed" Foreground="{StaticResource Mint}"/>
+            <TextBlock Text="&#xE70D;" FontSize="10" VerticalAlignment="Center" Margin="6,0,0,0"/>
+          </StackPanel>
         </Button>
         <Button x:Name="Addresses" Click="Addresses_Click" Margin="4,0" Padding="10,0">
           <StackPanel Orientation="Horizontal">
@@ -92,8 +99,17 @@
             <TextBlock Text="Адреса" FontFamily="Segoe UI" FontSize="13" VerticalAlignment="Center" Margin="7,0,0,1"/>
           </StackPanel>
         </Button>
-        <Button Width="36" ToolTip="На весь экран (F11) · Выход — Esc" Content="&#xE740;" Click="Full_Click"/>
-        <Rectangle Width="1" Height="18" Fill="#383D47" Margin="10,0"/>
+        <Button x:Name="Shield" Width="34" Click="Shield_Click">
+          <Grid>
+            <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"
+                  StrokeLineJoin="Round" Data="M8,1L15,3V8Q15,13 8,17Q1,13 1,8V3Z"/>
+            <Path x:Name="ShieldCheck" Stroke="{StaticResource Mint}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                  Data="M4.6,8.5L7,11L11.8,6" Visibility="Collapsed"/>
+          </Grid>
+        </Button>
+        <Button Width="34" ToolTip="На весь экран (F11) · Выход — Esc" Content="&#xE740;" Click="Full_Click"/>
+        <Button Width="34" ToolTip="Меню браузера (Alt+F)" Content="&#xE712;" Click="More_Click" x:Name="More"/>
+        <Rectangle Width="1" Height="18" Fill="#383D47" Margin="6,0"/>
         <Button Width="40" Content="&#xE921;" FontSize="11" ToolTip="Свернуть" Click="Min_Click"/>
         <Button Width="40" x:Name="Max" Content="&#xE922;" FontSize="11" ToolTip="Развернуть" Click="Max_Click"/>
         <Button Width="40" Content="&#xE8BB;" FontSize="11" ToolTip="Закрыть браузер" Click="Exit_Click"/>

@@ -3,6 +3,86 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Application.Resources>
     <SolidColorBrush x:Key="Mint" Color="#92E7CE"/>
+    <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Separator">
+            <Border Height="1" Background="#363D4A" Margin="9,5"/>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ContextMenu">
+      <Setter Property="Foreground" Value="#F1F4FA"/>
+      <Setter Property="Background" Value="#1B202A"/>
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ContextMenu">
+            <Border Background="{TemplateBinding Background}" CornerRadius="10" BorderBrush="#414959" BorderThickness="1" Padding="5">
+              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                            MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}">
+                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+              </ScrollViewer>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="MenuItem">
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="#EEF2F8"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="MenuItem">
+            <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="5,6,9,6" MinHeight="31">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="26"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ContentPresenter x:Name="Symbol" ContentSource="Icon" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <TextBlock x:Name="Tick" Visibility="Collapsed" Text="&#xE73E;" FontSize="12"
+                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{StaticResource Mint}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <ContentPresenter Grid.Column="1" ContentSource="Header" Margin="4,0,14,0" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Foreground="#A1ABBF" VerticalAlignment="Center" FontSize="12"
+                           Text="{TemplateBinding InputGestureText}"/>
+                <TextBlock Grid.Column="3" x:Name="Arrow" Visibility="Collapsed" VerticalAlignment="Center" Margin="9,0,0,0"
+                           Text="&#xE76C;" FontSize="10" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+                <Popup x:Name="PART_Popup" Placement="Right" AllowsTransparency="True" Focusable="False"
+                       IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" HorizontalOffset="6">
+                  <Border Background="#1B202A" BorderBrush="#414959" BorderThickness="1" Padding="5" CornerRadius="9">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="540">
+                      <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                    </ScrollViewer>
+                  </Border>
+                </Popup>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="HasItems" Value="True">
+                <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="Symbol" Property="Visibility" Value="Collapsed"/>
+              </Trigger>
+              <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="Row" Property="Background" Value="#353E4C"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Row" Property="Opacity" Value=".48"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style TargetType="ToolTip">
       <Setter Property="Background" Value="#252B36"/>
       <Setter Property="Foreground" Value="White"/>

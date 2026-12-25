@@ -1,0 +1,141 @@
+<Window x:Class="L1Browser.LibraryWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:L1Browser"
+        Title="Библиотека · L1 Browser" Icon="Assets/L1.ico"
+        WindowStyle="None" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Width="680" Height="525" MinWidth="545" MinHeight="330"
+        Foreground="#F6F8FB" Background="#10151D" FontFamily="Segoe UI" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" PreviewKeyDown="KeyPressed">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="Visible"/>
+    <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Padding" Value="11,0"/>
+      <Setter Property="Background" Value="#252E3D"/>
+      <Setter Property="Margin" Value="6,0,0,0"/>
+    </Style>
+    <Style x:Key="Title" TargetType="TextBlock">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style x:Key="Meta" TargetType="TextBlock">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="#B4BED0"/>
+      <Setter Property="Margin" Value="0,3,0,0"/>
+    </Style>
+    <DataTemplate DataType="{x:Type local:LibraryEntry}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" ToolTip="Убрать из списка" Content="&#xE74D;" Click="Remove_Click"/>
+        <Button DockPanel.Dock="Right" ToolTip="Открыть страницу" Content="&#xE72A;" Click="Open_Click" Margin="4,0"/>
+        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Meta}" Text="{Binding When}" VerticalAlignment="Center" Margin="10,0"/>
+        <StackPanel Cursor="Hand" Background="Transparent" MouseLeftButtonUp="OpenPage" ToolTip="{Binding Url}">
+          <TextBlock Text="{Binding Title}" Style="{StaticResource Title}"/>
+          <TextBlock Text="{Binding Url}" Style="{StaticResource Meta}"/>
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type local:LibraryDownload}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" ToolTip="Отменить загрузку" Content="&#xE711;" Click="CancelDownload"
+                Visibility="{Binding Active, Converter={StaticResource Visible}}"/>
+        <Button DockPanel.Dock="Right" ToolTip="Пауза" Content="&#xE769;" Click="PauseDownload"
+                Visibility="{Binding CanPause, Converter={StaticResource Visible}}"/>
+        <Button DockPanel.Dock="Right" ToolTip="Продолжить" Content="&#xE768;" Click="PauseDownload"
+                Visibility="{Binding CanResume, Converter={StaticResource Visible}}"/>
+        <Button DockPanel.Dock="Right" ToolTip="Показать в папке" Content="&#xE8B7;" Click="ShowFile"
+                Visibility="{Binding Complete, Converter={StaticResource Visible}}"/>
+        <StackPanel ToolTip="{Binding FilePath}">
+          <TextBlock Text="{Binding FileName}" Style="{StaticResource Title}"/>
+          <TextBlock Text="{Binding Status}" Style="{StaticResource Meta}"/>
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type local:ExtensionEntry}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" ToolTip="Удалить расширение из профиля" Content="&#xE74D;" Click="RemoveExtension" Margin="6,0,0,0"/>
+        <Button DockPanel.Dock="Right" ToolTip="Изменить состояние" Style="{StaticResource Action}" Content="{Binding Action}" Click="ToggleExtension"/>
+        <StackPanel ToolTip="{Binding Id}">
+          <TextBlock Text="{Binding Name}" Style="{StaticResource Title}"/>
+          <TextBlock Text="{Binding Status}" Style="{StaticResource Meta}"/>
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+  </Window.Resources>
+  <Border BorderBrush="#394252" BorderThickness="1" Padding="17,0,17,14">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Height="49" Background="Transparent" MouseLeftButtonDown="MoveWindow">
+        <Button DockPanel.Dock="Right" Content="&#xE711;" ToolTip="Закрыть (Esc)" Click="Close_Click" FontSize="12"/>
+        <TextBlock FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center" Text="Библиотека"/>
+      </DockPanel>
+      <UniformGrid x:Name="Tabs" DockPanel.Dock="Top" Rows="1" Background="#19212D" Margin="0,0,0,14">
+        <Button Style="{StaticResource Action}" Margin="0" Height="36" Content="Закладки" Click="SelectSection"/>
+        <Button Style="{StaticResource Action}" Margin="0" Height="36" Content="История" Click="SelectSection"/>
+        <Button Style="{StaticResource Action}" Margin="0" Height="36" Content="Загрузки" Click="SelectSection"/>
+        <Button Style="{StaticResource Action}" Margin="0" Height="36" Content="Расширения" Click="SelectSection"/>
+      </UniformGrid>
+      <DockPanel x:Name="PageTools" DockPanel.Dock="Top" Margin="0,0,0,12">
+        <Button x:Name="Clear" DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Очистить историю" Click="ClearHistory"/>
+        <Border Background="#1B2330" CornerRadius="7" Height="34">
+          <DockPanel Margin="10,0">
+            <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center"/>
+            <Grid>
+              <TextBlock x:Name="Placeholder" Foreground="#B4BED0" IsHitTestVisible="False"
+                         VerticalAlignment="Center" Margin="2,0" Text="Поиск по названию или адресу"/>
+              <TextBox x:Name="Query" TextChanged="QueryChanged" AutomationProperties.Name="Поиск по названию или адресу"/>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </DockPanel>
+      <DockPanel DockPanel.Dock="Top" x:Name="DownloadTools" Margin="0,0,0,12">
+        <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Click="ClearDownloads" Content="Убрать завершённые"/>
+        <TextBlock Text="Загрузки за этот сеанс" VerticalAlignment="Center" Style="{StaticResource Meta}"/>
+      </DockPanel>
+      <StackPanel DockPanel.Dock="Top" x:Name="ExtensionTools" Margin="0,0,0,12">
+        <DockPanel LastChildFill="False">
+          <Button x:Name="ProfileChoice" Style="{StaticResource Action}" Margin="0" ToolTip="Выбрать профиль" Click="ChooseProfile"/>
+          <Button DockPanel.Dock="Right" x:Name="Install" Style="{StaticResource Action}" Click="InstallExtension"
+                  Foreground="{StaticResource Mint}" Content="Добавить из папки"/>
+        </DockPanel>
+        <TextBlock Margin="0,10,0,0" Style="{StaticResource Meta}" TextWrapping="Wrap"
+                   Text="Устанавливайте расширения только из доверенных папок. Они могут читать данные открытых сайтов."/>
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Bottom" x:Name="Warning" Foreground="#FFB391" TextWrapping="Wrap"
+                 Text="Не удалось сохранить библиотеку. Проверьте права на папку L1Browser." Margin="0,8,0,0"/>
+      <Grid>
+        <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Foreground="White"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem">
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Row" Background="#181F2B" CornerRadius="8" Margin="0,0,3,5" Padding="12,9">
+                      <ContentPresenter VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Row" Property="Background" Value="#212C3D"/>
+                      </Trigger>
+                      <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                        <Setter TargetName="Row" Property="Background" Value="#25374A"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </ListBox.ItemContainerStyle>
+        </ListBox>
+        <TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                   TextAlignment="Center" Foreground="#ADBBCC" Margin="16" IsHitTestVisible="False"/>
+      </Grid>
+    </DockPanel>
+  </Border>
+</Window>

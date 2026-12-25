@@ -25,13 +25,28 @@
         <RowDefinition/>
       </Grid.RowDefinitions>
       <DockPanel x:Name="Bar" Height="36" Margin="3,0" LostKeyboardFocus="Bar_Blur">
+        <Border Width="21" Background="Transparent" Cursor="SizeAll" MouseLeftButtonDown="Grip_Down"
+                ToolTip="Перетащите для обмена панелями. Двойной щелчок — развернуть или вернуть">
+          <Path Fill="#A9B2C4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Data="M0,0h2v2h-2Z M5,0h2v2h-2Z M0,5h2v2h-2Z M5,5h2v2h-2Z M0,10h2v2h-2Z M5,10h2v2h-2Z"/>
+        </Border>
         <Button x:Name="Back" Content="&#xE72B;" Click="Back_Click" ToolTip="Назад" IsEnabled="False"/>
         <Button x:Name="Forward" Content="&#xE72A;" Click="Forward_Click" ToolTip="Вперёд" IsEnabled="False"/>
         <Button x:Name="Reload" Content="&#xE72C;" Click="Reload_Click" ToolTip="Обновить (F5)"/>
-        <Button DockPanel.Dock="Right" Content="&#xE80F;" Click="Home_Click" ToolTip="Очистить панель"/>
+        <Button x:Name="PageMenu" DockPanel.Dock="Right" Content="&#xE712;" Click="Menu_Click" ToolTip="Настройки панели"/>
+        <Button x:Name="Expand" DockPanel.Dock="Right" Content="&#xE8A7;" Click="Expand_Click" ToolTip="Развернуть панель"/>
+        <Button x:Name="Audio" DockPanel.Dock="Right" Content="&#xE767;" Click="Audio_Click" Visibility="Collapsed"/>
+        <Button x:Name="Pin" DockPanel.Dock="Right" Content="&#xE718;" Click="Pin_Click" ToolTip="Закрепить при запуске"/>
         <Border Style="{StaticResource Field}" Margin="3,4">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Focusable="False" Content="&#xE72A;" FontSize="12" Height="26" Click="Go_Click" ToolTip="Перейти"/>
+            <Button x:Name="Favorite" DockPanel.Dock="Right" Focusable="False" Content="&#xE734;" FontSize="13" Height="26"
+                    Click="Favorite_Click" ToolTip="Добавить в закладки (Ctrl+D)"/>
+            <Button x:Name="ZoomLabel" DockPanel.Dock="Right" Background="#24FFFFFF" FontFamily="Segoe UI"
+                    FontSize="11" Margin="0,3" Height="20" Padding="5,0" Foreground="{StaticResource Mint}"
+                    Visibility="Collapsed" ToolTip="Вернуть 100% (Ctrl+0)" Click="ZoomReset_Click"/>
+            <Button x:Name="ProfileLabel" Background="#24FFFFFF" FontFamily="Segoe UI" ToolTip="Профиль"
+                    FontSize="11" Margin="4,3,0,3" Height="20" MinWidth="20" Foreground="{StaticResource Mint}"
+                    Visibility="Collapsed" Click="Menu_Click"/>
             <TextBox x:Name="Location" Padding="7,0,0,0" KeyDown="Input_KeyDown"
                      GotKeyboardFocus="Location_Focus"
                      PreviewMouseLeftButtonDown="Location_MouseDown" AutomationProperties.Name="Адрес страницы"/>
@@ -42,13 +57,17 @@
     </Grid>
     <Border x:Name="Start" CornerRadius="10">
       <Grid>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18,15">
-          <UniformGrid x:Name="Map" Rows="2" Columns="2" Width="18" Height="18" VerticalAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,11"
+                    Background="Transparent" MouseLeftButtonDown="Grip_Down" Cursor="SizeAll"
+                    ToolTip="Перетащите для обмена панелями. Двойной щелчок — развернуть или вернуть">
+          <Grid x:Name="Map" Width="18" Height="18" VerticalAlignment="Center"/>
           <TextBlock x:Name="Label" Foreground="#F3F6FB" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
-          <Border CornerRadius="4" BorderBrush="#38FFFFFF" BorderThickness="1" Margin="10,0,0,0" Padding="5,1" Background="#26000000">
+          <Border x:Name="HintBox" CornerRadius="4" BorderBrush="#38FFFFFF" BorderThickness="1" Margin="10,0,0,0" Padding="5,1" Background="#26000000">
             <TextBlock x:Name="Hint" FontSize="11" Foreground="#DAE1EA"/>
           </Border>
         </StackPanel>
+        <Button x:Name="StartMenu" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,8,0"
+                Content="&#xE712;" Click="Menu_Click" Background="#26000000" ToolTip="Настройки панели"/>
         <Border Style="{StaticResource Field}" MaxWidth="390" Height="46" VerticalAlignment="Center"
                 Background="#D9141B27" CornerRadius="13" Margin="16,0">
           <DockPanel Margin="14,0,7,0">

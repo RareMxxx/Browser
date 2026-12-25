@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -12,13 +13,24 @@ public partial class MainWindow : Window
 {
     private readonly string _file = Path.Combine(App.DataFolder, "session.json");
     private readonly BrowserSession _session;
+    private readonly BrowserLibrary _library = new();
     private readonly Dictionary<WorkspaceState, Workspace> _loaded = [];
     private readonly Stack<WorkspaceState> _closed = [];
     private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(550) };
     private readonly WindowChrome _chrome;
     private WindowState _beforeFull;
     private bool _full;
+    private bool _revealed;
+    private bool _closing;
+    private readonly DispatcherTimer _edge = new() { Interval = TimeSpan.FromMilliseconds(125) };
+    private DateTime _hideAfter;
     private Workspace Current => _loaded[_session.Tabs[_session.SelectedTab]];
+    private WorkspaceState CurrentState => _session.Tabs[_session.SelectedTab];
+    private bool HideChrome => (_session.AutoHide || _full) && !_revealed;
+
+    // WebView2 has a native child HWND. WPF mouse coordinates can be stale over it.
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out System.Drawing.Point point);
 
     public MainWindow()
     {
@@ -28,6 +40,7 @@ public partial class MainWindow : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height * .92);
         _session = BrowserSession.Load(_file);
         _save.Tick += (_, _) => SaveNow();
+        _edge.Tick += (_, _) => CheckEdge();
         foreach (var state in _session.Tabs)
         {
             if (state.Name.Length == 0) state.Name = DefaultName();
@@ -46,8 +59,10 @@ public partial class MainWindow : Window
 
     private void SaveSoon()
     {
+        if (_closing) return;
         _save.Stop();
         _save.Start();
+        UpdateDiagram();
     }
 
     private void SaveNow()
@@ -58,6 +73,8 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _closing = true;
+        _edge.Stop();
         SaveNow();
         foreach (var workspace in _loaded.Values) workspace.Dispose();
         base.OnClosed(e);
@@ -70,20 +87,24 @@ public partial class MainWindow : Window
         foreach (var item in _loaded.Values) item.Visibility = Visibility.Collapsed;
         if (!_loaded.TryGetValue(state, out var selected))
         {
-            selected = new Workspace(state, SaveSoon, url => AddTab(url));
+            selected = new Workspace(state, SaveSoon, (url, profile) => AddTab(url, profile: profile), _session, _library);
             _loaded.Add(state, selected);
             Pages.Children.Add(selected);
         }
-        selected.HideBars(_full || _session.HideAddresses);
+        selected.HideBars(HideChrome || _session.HideAddresses);
         selected.Visibility = Visibility.Visible;
         Tabs.ScrollIntoView(state);
         SaveSoon();
     }
 
-    private void AddTab(string? url = null, WorkspaceState? restored = null)
+    private void AddTab(string? url = null, WorkspaceState? restored = null, int profile = 0)
     {
         var state = restored ?? new WorkspaceState { Name = DefaultName() };
-        if (url != null) state.Urls[0] = url;
+        if (url != null)
+        {
+            state.Urls[0] = url;
+            state.Options[0].Profile = profile;
+        }
         _session.Tabs.Add(state);
         Tabs.Items.Add(state);
         Tabs.SelectedItem = state;
@@ -155,7 +176,37 @@ public partial class MainWindow : Window
         Eye.Text = hidden ? "\uED1A" : "\uE7B3";
         Addresses.Background = hidden ? Brushes.Transparent : new SolidColorBrush(Color.FromRgb(34, 53, 53));
         Addresses.Foreground = hidden ? Brushes.LightGray : (Brush)FindResource("Mint");
-        Current.HideBars(hidden || _full);
+        Caption.Visibility = HideChrome ? Visibility.Collapsed : Visibility.Visible;
+        Pages.Margin = HideChrome ? new Thickness(0) : new Thickness(8, 0, 8, 8);
+        if (!_full) _chrome.CaptionHeight = HideChrome ? 0 : 40;
+        _edge.IsEnabled = _full || _session.AutoHide;
+        Current.HideBars(hidden || HideChrome);
+        UpdateShield();
+    }
+
+    private void CheckEdge()
+    {
+        if (!IsActive || !GetCursorPos(out var cursor)) return;
+        Point mouse = PointFromScreen(new Point(cursor.X, cursor.Y));
+        bool inside = mouse.X >= 0 && mouse.X < ActualWidth && mouse.Y >= 0 && mouse.Y < ActualHeight;
+        if (!_revealed)
+        {
+            if (!inside || mouse.Y > Frame.Margin.Top + 10 || Mouse.LeftButton == MouseButtonState.Pressed) return;
+            _revealed = true;
+            _hideAfter = DateTime.UtcNow.AddSeconds(1);
+            UpdateBars();
+            return;
+        }
+        if ((inside && mouse.Y <= 94 + Frame.Margin.Top) || Mouse.Captured != null ||
+            Keyboard.FocusedElement is TextBox || _menu?.IsOpen == true ||
+            Current.Panes.Any(p => p.Bar.IsMouseOver))
+        {
+            _hideAfter = DateTime.UtcNow.AddMilliseconds(600);
+            return;
+        }
+        if (DateTime.UtcNow < _hideAfter) return;
+        _revealed = false;
+        UpdateBars();
     }
 
     private void ToggleAddresses()
@@ -167,13 +218,12 @@ public partial class MainWindow : Window
 
     private void ToggleFull()
     {
+        _revealed = false;
         _full = !_full;
         if (_full) _beforeFull = WindowState;
         WindowState = WindowState.Normal;
         WindowChrome.SetWindowChrome(this, _full ? null : _chrome);
         ResizeMode = _full ? ResizeMode.NoResize : ResizeMode.CanResize;
-        Caption.Visibility = _full ? Visibility.Collapsed : Visibility.Visible;
-        Pages.Margin = _full ? new Thickness(0) : new Thickness(8, 0, 8, 8);
         WindowState = _full ? WindowState.Maximized : _beforeFull;
         UpdateBars();
     }
@@ -194,7 +244,20 @@ public partial class MainWindow : Window
         Action? action = (Keyboard.Modifiers, key) switch
         {
             (ctrl, Key.L) => () => Current.EditAddress(),
-            (ModifierKeys.Alt, >= Key.D1 and <= Key.D4) => () => Current.EditAddress(key - Key.D1),
+            (ModifierKeys.Alt, >= Key.D1 and <= Key.D6) => () => Current.EditAddress(key - Key.D1),
+            (ModifierKeys.Alt, Key.F) => OpenMore,
+            (ctrl, Key.Enter) when e.OriginalSource is not TextBox => Current.ToggleFocus,
+            (ctrl, Key.D) => Current.Active.ToggleBookmark,
+            (ctrl, Key.H) => () => ShowLibrary(1),
+            (ctrl, Key.J) => () => ShowLibrary(2),
+            (ctrl | shift, Key.O) => () => ShowLibrary(0),
+            (ctrl | shift, Key.M) => Current.Active.ToggleMute,
+            (ctrl | shift, Key.P) => Current.Active.TogglePin,
+            (ctrl, Key.OemPlus or Key.Add) => () => Current.Active.Zoom(1),
+            (ctrl, Key.OemMinus or Key.Subtract) => () => Current.Active.Zoom(-1),
+            (ctrl, Key.D0 or Key.NumPad0) => () => Current.Active.Zoom(0),
+            (ctrl, Key.R) or (ModifierKeys.None, Key.F5) => Current.Active.ReloadPage,
+            (ctrl | shift, Key.A) => ToggleAutoHide,
             (ctrl | shift, Key.L) => ToggleAddresses,
             (ctrl, Key.T) => () => AddTab(),
             (ctrl, Key.W) => () => CloseTab(_session.Tabs[_session.SelectedTab]),
@@ -203,6 +266,7 @@ public partial class MainWindow : Window
             (ctrl | shift, Key.Tab) => () => Tabs.SelectedIndex = (Tabs.SelectedIndex + Tabs.Items.Count - 1) % Tabs.Items.Count,
             (ModifierKeys.None, Key.F11) => ToggleFull,
             (ModifierKeys.None, Key.Escape) when _full => ToggleFull,
+            (ModifierKeys.None, Key.Escape) when Current.IsExpanded && e.OriginalSource is not TextBox => Current.ToggleFocus,
             _ => null
         };
         if (action == null) return;
@@ -213,7 +277,6 @@ public partial class MainWindow : Window
 
     private void Add_Click(object sender, RoutedEventArgs e) => AddTab();
     private void CloseTab_Click(object sender, RoutedEventArgs e) => CloseTab((WorkspaceState)((Button)sender).DataContext);
-    private void Equalize_Click(object sender, RoutedEventArgs e) => Current.Equalize();
     private void Addresses_Click(object sender, RoutedEventArgs e) => ToggleAddresses();
     private void Full_Click(object sender, RoutedEventArgs e) => ToggleFull();
     private void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

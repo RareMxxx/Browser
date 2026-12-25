@@ -8,6 +8,7 @@
       <Setter Property="VerticalAlignment" Value="Stretch"/>
       <Setter Property="ResizeBehavior" Value="PreviousAndNext"/>
       <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="GridSplitter">
@@ -25,6 +26,11 @@
               <Trigger Property="IsDragging" Value="True">
                 <Setter TargetName="Grip" Property="Background" Value="{StaticResource Mint}"/>
               </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Grip" Property="Opacity" Value=".3"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+                <Setter Property="ToolTip" Value="Пропорции зафиксированы"/>
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -36,26 +42,42 @@
   </UserControl.Resources>
   <Grid x:Name="Layout">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition MinWidth="208"/>
+      <ColumnDefinition/>
       <ColumnDefinition Width="8"/>
-      <ColumnDefinition MinWidth="208"/>
+      <ColumnDefinition/>
+      <ColumnDefinition Width="8"/>
+      <ColumnDefinition/>
     </Grid.ColumnDefinitions>
-    <Grid x:Name="LeftSide">
+    <Grid x:Name="First">
       <Grid.RowDefinitions>
-        <RowDefinition MinHeight="130"/>
+        <RowDefinition/>
         <RowDefinition Height="8"/>
-        <RowDefinition MinHeight="130"/>
+        <RowDefinition/>
       </Grid.RowDefinitions>
-      <GridSplitter Grid.Row="1" ResizeDirection="Rows" AutomationProperties.Name="Высота слева"/>
+      <GridSplitter x:Name="RowA" Grid.Row="1" ResizeDirection="Rows" AutomationProperties.Name="Высота в первой колонке"/>
     </Grid>
-    <GridSplitter Grid.Column="1" ResizeDirection="Columns" AutomationProperties.Name="Ширина колонок"/>
-    <Grid Grid.Column="2" x:Name="RightSide">
+    <GridSplitter x:Name="ColumnA" Grid.Column="1" ResizeDirection="Columns" AutomationProperties.Name="Ширина первой и второй колонок"/>
+    <Grid Grid.Column="2" x:Name="Second">
       <Grid.RowDefinitions>
-        <RowDefinition MinHeight="130"/>
+        <RowDefinition/>
         <RowDefinition Height="8"/>
-        <RowDefinition MinHeight="130"/>
+        <RowDefinition/>
       </Grid.RowDefinitions>
-      <GridSplitter Grid.Row="1" ResizeDirection="Rows" AutomationProperties.Name="Высота справа"/>
+      <GridSplitter x:Name="RowB" Grid.Row="1" ResizeDirection="Rows" AutomationProperties.Name="Высота во второй колонке"/>
     </Grid>
+    <GridSplitter x:Name="ColumnB" Grid.Column="3" ResizeDirection="Columns" AutomationProperties.Name="Ширина второй и третьей колонок"/>
+    <Grid Grid.Column="4" x:Name="Third">
+      <Grid.RowDefinitions>
+        <RowDefinition/>
+        <RowDefinition Height="8"/>
+        <RowDefinition/>
+      </Grid.RowDefinitions>
+      <GridSplitter x:Name="RowC" Grid.Row="1" ResizeDirection="Rows" AutomationProperties.Name="Высота в третьей колонке"/>
+    </Grid>
+    <Popup x:Name="SwapHint" Placement="Center" IsHitTestVisible="False" AllowsTransparency="True">
+      <Border CornerRadius="7" Background="#F210151D" BorderThickness="1" BorderBrush="{StaticResource Mint}" Padding="12,7">
+        <TextBlock x:Name="SwapTitle" Foreground="{StaticResource Mint}" FontSize="13" FontWeight="SemiBold"/>
+      </Border>
+    </Popup>
   </Grid>
 </UserControl>

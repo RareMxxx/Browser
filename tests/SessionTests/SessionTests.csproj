@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Session.cs" Link="Session.cs" />
+    <Compile Include="../../AdRules.cs" Link="AdRules.cs" />
   </ItemGroup>
 </Project>

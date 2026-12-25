@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -15,10 +16,20 @@ public partial class BrowserPane : UserControl, IDisposable
     private static readonly BitmapImage Scenes = new(new Uri("pack://application:,,,/Assets/Scenes.png"));
     private static readonly string[] Colors = ["#92E7CE", "#A2C7FF", "#FFC290", "#D7B5FF"];
     private readonly WorkspaceState _state;
-    private readonly int _index;
+    private readonly BrowserSession _session;
+    private readonly BrowserLibrary _library;
+    private int _index;
+    private PaneOptions Options => _state.Options[_index];
     private WebView2? _view;
+    private AdBlock? _blocker;
+    private readonly DispatcherTimer _refresh = new();
+    private bool _sleepRequested;
+    private bool _expanded;
+    private bool _loading;
+    private bool _playing;
     private bool _hidden;
     private bool _disposed;
+    internal CoreWebView2? Core => _view?.CoreWebView2;
     private string Url
     {
         get => _state.Urls[_index];
@@ -31,27 +42,25 @@ public partial class BrowserPane : UserControl, IDisposable
     }
 
     internal event Action? Changed;
-    internal event Action<string>? OpenTab;
+    internal event Action<string, int>? OpenTab;
     internal event Action? Activated;
+    internal event Action? DragRequested;
+    internal event Action? FocusRequested;
 
-    internal BrowserPane(WorkspaceState state, int index)
+    internal BrowserPane(WorkspaceState state, int index, BrowserSession session, BrowserLibrary library)
     {
         InitializeComponent();
         _state = state;
-        _index = index;
-        Label.Text = $"Страница {index + 1}";
-        Hint.Text = $"Alt + {index + 1}";
-        System.Windows.Automation.AutomationProperties.SetName(Search, Label.Text + ", адрес или запрос");
-        System.Windows.Automation.AutomationProperties.SetAutomationId(Search, $"Search{index + 1}");
-        System.Windows.Automation.AutomationProperties.SetAutomationId(Location, $"Location{index + 1}");
-        var accent = (Brush)new BrushConverter().ConvertFromString(Colors[index])!;
-        SearchButton.Foreground = accent;
-        for (int i = 0; i < 4; i++)
-            Map.Children.Add(new Border { CornerRadius = new(1.5), Margin = new(1),
-                Background = i == index ? accent : Brushes.White, Opacity = i == index ? 1 : .35 });
-        int w = Scenes.PixelWidth / 2, h = Scenes.PixelHeight / 2;
-        var tile = new CroppedBitmap(Scenes, new Int32Rect(index % 2 * w + 3, index / 2 * h + 3, w - 6, h - 6));
-        Start.Background = new ImageBrush(tile) { Stretch = Stretch.UniformToFill, AlignmentY = AlignmentY.Center };
+        _session = session;
+        _library = library;
+        _library.BookmarksChanged += UpdateButtons;
+        SetPosition(index);
+        _refresh.Tick += (_, _) =>
+        {
+            if (!_loading && !_sleepRequested && !Location.IsKeyboardFocused) ReloadPage();
+        };
+        SizeChanged += (_, _) => UpdateButtons();
+        IsVisibleChanged += (_, _) => { if (IsVisible) UpdateButtons(); };
         GotKeyboardFocus += (_, _) => Activated?.Invoke();
         PreviewMouseDown += (_, _) => Activated?.Invoke();
         Loaded += Restore;
@@ -60,8 +69,15 @@ public partial class BrowserPane : UserControl, IDisposable
     private void Restore(object sender, RoutedEventArgs e)
     {
         Loaded -= Restore;
-        if (Url.Length > 0) Navigate(Url);
+        if (Url.Length > 0 && _view == null) Navigate(Url);
     }
+
+    internal void Open(string url)
+    {
+        if (Address.WebUri(url) is { } uri) Navigate(uri.AbsoluteUri, takeFocus: true);
+    }
+
+    internal void RefreshAdBlock() => _blocker?.Refresh();
 
     internal void HideBar(bool hide)
     {
@@ -82,7 +98,13 @@ public partial class BrowserPane : UserControl, IDisposable
         Location.SelectAll();
     }
 
-    private void Location_Focus(object sender, KeyboardFocusChangedEventArgs e) => Location.SelectAll();
+    private void Location_Focus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        Location.SelectAll();
+        Favorite.Content = "\uE72A";
+        Favorite.Foreground = Brushes.LightGray;
+        Favorite.ToolTip = "Перейти";
+    }
 
     private void Location_MouseDown(object sender, MouseButtonEventArgs e)
     {
@@ -98,6 +120,7 @@ public partial class BrowserPane : UserControl, IDisposable
             if (Location.IsKeyboardFocused) return;
             Location.Text = Url;
             Location.ScrollToHome();
+            UpdateButtons();
             if (_hidden && !Bar.IsKeyboardFocusWithin) Bar.Visibility = Visibility.Collapsed;
         }, System.Windows.Threading.DispatcherPriority.Background);
     }
@@ -142,12 +165,15 @@ public partial class BrowserPane : UserControl, IDisposable
         {
             if (view == null)
             {
+                var creation = new CoreWebView2CreationProperties
+                {
+                    UserDataFolder = Path.Combine(App.DataFolder, "WebView2"),
+                    AreBrowserExtensionsEnabled = true
+                };
+                if (Options.Profile != 0) creation.ProfileName = $"L1-{Options.Profile}";
                 view = _view = new WebView2
                 {
-                    CreationProperties = new CoreWebView2CreationProperties
-                    {
-                        UserDataFolder = Path.Combine(App.DataFolder, "WebView2")
-                    },
+                    CreationProperties = creation,
                     DefaultBackgroundColor = System.Drawing.Color.FromArgb(22, 27, 35),
                     AllowExternalDrop = false
                 };
@@ -155,7 +181,7 @@ public partial class BrowserPane : UserControl, IDisposable
                 view.GotFocus += (_, _) => Activated?.Invoke();
                 await view.EnsureCoreWebView2Async();
                 if (_view != view) return;
-                Configure(view.CoreWebView2);
+                Configure(view, view.CoreWebView2);
             }
             // While the controller is starting, only the latest submitted address matters.
             if (view.CoreWebView2 is not { } core) return;
@@ -163,15 +189,30 @@ public partial class BrowserPane : UserControl, IDisposable
             if (Viewport.IsKeyboardFocused && IsVisible) view.Focus();
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException or ArgumentException or
-                                   IOException or UnauthorizedAccessException or DllNotFoundException)
+                                   IOException or UnauthorizedAccessException or DllNotFoundException or NotSupportedException)
         {
             if (_view == view && !_disposed)
                 ShowError("Не удалось запустить WebView2. Проверьте установку среды и повторите попытку.", ex.Message);
         }
     }
 
-    private void Configure(CoreWebView2 core)
+    private void Configure(WebView2 view, CoreWebView2 core)
     {
+        _library.Attach(core);
+        _blocker = new AdBlock(core, _session);
+        core.IsMuted = Options.Muted;
+        view.ZoomFactor = Options.Zoom;
+        view.ZoomFactorChanged += (_, _) =>
+        {
+            if (view == _view && !_loading) SetZoom(view.ZoomFactor);
+        };
+        core.IsDocumentPlayingAudioChanged += (_, _) =>
+        {
+            if (view != _view) return;
+            _playing = core.IsDocumentPlayingAudio;
+            UpdateButtons();
+            if (_sleepRequested && !_playing) SetSleeping(true);
+        };
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.IsWebMessageEnabled = false;
         core.Settings.AreHostObjectsAllowed = false;
@@ -182,42 +223,56 @@ public partial class BrowserPane : UserControl, IDisposable
                 e.Cancel = true;
                 return;
             }
+            _loading = true;
+            _refresh.Stop();
             Reload.Content = "\uE711";
             Reload.ToolTip = "Остановить";
         };
-        core.NavigationCompleted += (_, _) =>
+        core.NavigationCompleted += (_, e) =>
         {
+            if (view != _view) return;
+            _loading = false;
+            if (Math.Abs(view.ZoomFactor - Options.Zoom) > 0.001) view.ZoomFactor = Options.Zoom;
             Reload.Content = "\uE72C";
             Reload.ToolTip = "Обновить (F5)";
+            if (e.IsSuccess && Address.WebUri(core.Source) is { } uri)
+                _library.Visit(uri.AbsoluteUri, core.DocumentTitle);
+            if (_sleepRequested) SetSleeping(true);
+            else ScheduleReload();
         };
         core.SourceChanged += (_, _) =>
         {
+            if (view != _view) return;
             if (Address.WebUri(core.Source) is not { } uri) return;
             Url = uri.AbsoluteUri;
             if (!Location.IsKeyboardFocused) Location.Text = Url;
+            UpdateButtons();
         };
         core.HistoryChanged += (_, _) =>
         {
+            if (view != _view) return;
             Back.IsEnabled = core.CanGoBack;
             Forward.IsEnabled = core.CanGoForward;
         };
         core.NewWindowRequested += (_, e) =>
         {
             e.Handled = true;
+            int profile = Options.Profile;
             if (e.IsUserInitiated && Address.WebUri(e.Uri) is { } uri)
                 Dispatcher.InvokeAsync(() =>
                 {
-                    if (!_disposed) OpenTab?.Invoke(uri.AbsoluteUri);
+                    if (!_disposed && view == _view) OpenTab?.Invoke(uri.AbsoluteUri, profile);
                 });
         };
         core.ProcessFailed += (_, e) =>
         {
-            if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited or
+            var failure = e.ProcessFailedKind;
+            if (failure is CoreWebView2ProcessFailedKind.BrowserProcessExited or
                 CoreWebView2ProcessFailedKind.RenderProcessExited)
                 Dispatcher.InvokeAsync(() =>
                 {
-                    if (!_disposed && _view?.CoreWebView2 == core)
-                        ShowError("Страница остановлена. Нажмите Enter, чтобы открыть снова.", e.ProcessFailedKind.ToString());
+                    if (!_disposed && _view == view)
+                        ShowError("Страница остановлена. Нажмите Enter, чтобы открыть снова.", failure.ToString());
                 });
         };
     }
@@ -236,16 +291,23 @@ public partial class BrowserPane : UserControl, IDisposable
     private void Forward_Click(object sender, RoutedEventArgs e) => _view?.GoForward();
     private void Reload_Click(object sender, RoutedEventArgs e)
     {
-        if ((string)Reload.Content == "\uE711") _view?.CoreWebView2?.Stop();
-        else _view?.CoreWebView2?.Reload();
+        if (_loading) Core?.Stop();
+        else ReloadPage();
     }
 
-    private void Home_Click(object sender, RoutedEventArgs e)
+    internal void ReloadPage() => Core?.Reload();
+
+    private void ClearPage()
     {
         ShowStart();
+        Options.Pin = "";
+        Options.RefreshSeconds = 0;
         Url = "";
+        Error.Visibility = Visibility.Collapsed;
         Search.Clear();
         Search.Focus();
+        UpdateButtons();
+        Changed?.Invoke();
     }
 
     private void ShowStart()
@@ -258,15 +320,22 @@ public partial class BrowserPane : UserControl, IDisposable
 
     private void ReleaseView()
     {
+        _refresh.Stop();
+        _loading = _playing = false;
+        _blocker?.Dispose();
+        _blocker = null;
         var previous = _view;
         _view = null;
         Viewport.Children.Clear();
         previous?.Dispose();
+        Reload.Content = "\uE72C";
+        Reload.ToolTip = "Обновить (F5)";
     }
 
     public void Dispose()
     {
         _disposed = true;
+        _library.BookmarksChanged -= UpdateButtons;
         ReleaseView();
     }
 }

@@ -12,14 +12,20 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        _instance = new Mutex(true, @"Local\L1Browser.Main", out bool first);
+        var profile = Path.TrimEndingDirectorySeparator(Path.GetFullPath(DataFolder)).ToUpperInvariant();
+        var defaultProfile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "L1Browser");
+        string suffix = profile.Equals(defaultProfile, StringComparison.OrdinalIgnoreCase) ? "Main"
+            : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(profile)));
+        _instance = new Mutex(true, @"Local\L1Browser." + suffix, out bool first);
         if (!first)
         {
             MessageBox.Show("L1 Browser уже открыт. Переключитесь на него через Alt+Tab.", "L1 Browser");
             Shutdown();
             return;
         }
-        new MainWindow().Show();
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
+        MainWindow = new MainWindow();
+        MainWindow.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)

@@ -11,6 +11,11 @@ internal sealed class BrowserSession
     public List<WorkspaceState> Tabs { get; set; } = [new()];
     public int SelectedTab { get; set; }
     public bool HideAddresses { get; set; }
+    public bool AutoHide { get; set; }
+    public bool SleepInactive { get; set; } = true;
+    public bool BlockAds { get; set; }
+    public HashSet<string> AllowedSites { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<LayoutPreset> Layouts { get; set; } = [];
 
     public static BrowserSession Load(string file)
     {
@@ -23,6 +28,12 @@ internal sealed class BrowserSession
             if (session.Tabs.Count == 0)
                 session.Tabs.Add(new());
             session.SelectedTab = Math.Clamp(session.SelectedTab, 0, session.Tabs.Count - 1);
+            session.AllowedSites = new((session.AllowedSites ?? []).Where(host =>
+                !string.IsNullOrWhiteSpace(host) && Uri.CheckHostName(host) != UriHostNameType.Unknown),
+                StringComparer.OrdinalIgnoreCase);
+            session.Layouts ??= [];
+            session.Layouts.RemoveAll(p => p == null || string.IsNullOrWhiteSpace(p.Name));
+            foreach (var layout in session.Layouts) layout.NormalizeLayout();
             foreach (var tab in session.Tabs)
                 tab.Sanitize();
             return session;
@@ -57,30 +68,87 @@ internal sealed class BrowserSession
     }
 }
 
-internal sealed class WorkspaceState
+internal sealed class PaneOptions
+{
+    public string Pin { get; set; } = "";
+    public double Zoom { get; set; } = 1;
+    public int Profile { get; set; }
+    public bool Muted { get; set; }
+    public int RefreshSeconds { get; set; }
+
+    internal void Normalize()
+    {
+        Pin = Address.WebUri(Pin)?.AbsoluteUri ?? "";
+        if (Zoom is < .25 or > 5 || !double.IsFinite(Zoom)) Zoom = 1;
+        if (Profile is < 0 or > 6) Profile = 0;
+        if (RefreshSeconds is not (15 or 30 or 60 or 120 or 300 or 600 or 1800)) RefreshSeconds = 0;
+    }
+}
+
+internal class LayoutPreset
 {
     public string Name { get; set; } = "";
-    public string[] Urls { get; set; } = ["", "", "", ""];
+    public int Count { get; set; } = 4;
+    public bool Locked { get; set; }
     public double LeftFraction { get; set; } = 0.5;
     public double LeftTopFraction { get; set; } = 0.5;
     public double RightTopFraction { get; set; } = 0.5;
+    public double MiddleTopFraction { get; set; } = 0.5;
+    public double ThirdFraction { get; set; } = 1.0 / 3;
 
-    internal void Sanitize()
+    internal void CopyLayout(LayoutPreset other)
+    {
+        Count = other.Count;
+        Locked = other.Locked;
+        LeftFraction = other.LeftFraction;
+        LeftTopFraction = other.LeftTopFraction;
+        RightTopFraction = other.RightTopFraction;
+        MiddleTopFraction = other.MiddleTopFraction;
+        ThirdFraction = other.ThirdFraction;
+    }
+
+    internal void NormalizeLayout()
     {
         Name = Name?.Trim() ?? "";
-        var saved = Urls ?? [];
-        Urls = ["", "", "", ""];
-        for (int i = 0; i < Math.Min(saved.Length, Urls.Length); i++)
-        {
-            // Never send a malformed saved URL to the search engine during startup.
-            Urls[i] = Address.WebUri(saved[i])?.AbsoluteUri ?? "";
-        }
+        if (Count is not (1 or 2 or 3 or 4 or 6)) Count = 4;
         LeftFraction = Fraction(LeftFraction);
         LeftTopFraction = Fraction(LeftTopFraction);
         RightTopFraction = Fraction(RightTopFraction);
+        MiddleTopFraction = Fraction(MiddleTopFraction);
+        ThirdFraction = Fraction(ThirdFraction, 1.0 / 3);
     }
 
-    private static double Fraction(double value) => value is >= 0.01 and <= 0.99 ? value : 0.5;
+    private static double Fraction(double value, double fallback = .5) =>
+        value is >= 0.01 and <= 0.99 ? value : fallback;
+}
+
+internal sealed class WorkspaceState : LayoutPreset
+{
+    public string[] Urls { get; set; } = ["", "", "", "", "", ""];
+    public PaneOptions[] Options { get; set; } = Enumerable.Range(0, 6).Select(_ => new PaneOptions()).ToArray();
+
+    internal void Swap(int a, int b)
+    {
+        (Urls[a], Urls[b]) = (Urls[b], Urls[a]);
+        (Options[a], Options[b]) = (Options[b], Options[a]);
+    }
+
+    internal void Sanitize()
+    {
+        NormalizeLayout();
+        var saved = Urls ?? [];
+        var options = Options ?? [];
+        Urls = new string[6];
+        Options = new PaneOptions[6];
+        for (int i = 0; i < 6; i++)
+        {
+            Options[i] = options.ElementAtOrDefault(i) ?? new();
+            Options[i].Normalize();
+            // Only a cold start navigates to the pin. Switching tabs keeps the live page.
+            Urls[i] = Options[i].Pin.Length != 0 ? Options[i].Pin :
+                Address.WebUri(saved.ElementAtOrDefault(i))?.AbsoluteUri ?? "";
+        }
+    }
 }
 
 internal static class Address
