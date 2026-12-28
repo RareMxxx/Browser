@@ -181,6 +181,15 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void FitWorkspaceTabs(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged || Tabs.SelectedItem == null) return;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!_closing && Tabs.SelectedItem != null) Tabs.ScrollIntoView(Tabs.SelectedItem);
+        }, DispatcherPriority.Loaded);
+    }
+
     private void FitCaption(object sender, SizeChangedEventArgs e) => UpdateAddressLabel();
 
     private void UpdateAddressLabel()

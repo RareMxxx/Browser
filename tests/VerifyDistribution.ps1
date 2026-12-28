@@ -49,6 +49,13 @@ if ((Get-FileHash -LiteralPath $old).Hash -ne '654c53f0d91560aaa301a49169ae69301
     throw 'Unexpected baseline MSI'
 }
 Install-TestPackage $old '1.3.1'
+$previous = Join-Path $installed 'L1Browser.exe'
+if ((Get-FileHash -LiteralPath $previous).Hash -ne 'e23153c535ea5babccb60b2eae373886817eba78c5c70c3e7d8959604311ef3f') {
+    throw 'Baseline EXE mismatch'
+}
+# The updater exercises copies in its own temporary directory, including replacement during use.
+dotnet run --project (Join-Path $PSScriptRoot 'UpdateTests') -c Release --no-build -- --transition-running $previous $Output
+if ($LASTEXITCODE) { throw 'EXE or portable transition failed' }
 New-Item -ItemType Directory -Path $data | Out-Null
 $session = Join-Path $data 'session.json'
 Set-Content -LiteralPath $session -Value '{"Tabs":[{"Name":"Before upgrade"}],"HideAddresses":true}'

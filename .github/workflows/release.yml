@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: l1-release
+  group: l1-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -55,6 +55,25 @@ jobs:
         run: dotnet run --project tests/FilterTests -c Release
       - name: Test recovery and WebView2 download lifetime
         run: dotnet run --project tests/LibraryTests -c Release
+      - name: Test assistant rendering, streaming and attachments
+        shell: pwsh
+        run: |
+          dotnet run --project tests/AnalysisMarkdownTests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/AnalysisPanelTests -c Release
+      - name: Test update service and UI
+        shell: pwsh
+        run: |
+          dotnet run --project tests/UpdateTests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/UpdateTests -c Release --no-build -- --ui
+      - name: Test WebView2 transfer, profiles and timers
+        run: dotnet run --project tests/TabTests -c Release
+      - name: Test refresh across navigation and restart
+        shell: pwsh
+        run: ./tests/RefreshTests/Run.ps1
+      - name: Test window layout and session restoration
+        run: dotnet run --project tests/WindowTests -c Release -- --all
       - name: Publish Windows x64
         run: dotnet publish L1Browser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
       - name: Package per-user MSI and portable ZIP

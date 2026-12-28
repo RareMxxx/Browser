@@ -14,6 +14,8 @@
   <Window.Resources>
     <Style TargetType="ListBoxItem">
       <Setter Property="Margin" Value="0,0,4,0"/>
+      <Setter Property="Width" Value="177"/>
+      <Setter Property="MaxWidth" Value="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
       <Setter Property="Foreground" Value="#B1B9C9"/>
       <Setter Property="Template">
         <Setter.Value>
@@ -57,13 +59,14 @@
         <ListBox x:Name="Tabs" Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center"
                  ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                  ScrollViewer.CanContentScroll="False" SelectionChanged="SelectTab" PreviewMouseWheel="ScrollTabs"
+                 SizeChanged="FitWorkspaceTabs"
                  WindowChrome.IsHitTestVisibleInChrome="True">
           <ListBox.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
           </ListBox.ItemsPanel>
           <ListBox.ItemTemplate>
             <DataTemplate>
-              <DockPanel Width="161">
+              <DockPanel>
                 <Path Data="M0,0H6V6H0Z M8,0H14V6H8Z M0,8H6V14H0Z M8,8H14V14H8Z"
                       VerticalAlignment="Center" Fill="{StaticResource Mint}" Margin="0,0,10,0"/>
                 <Button DockPanel.Dock="Right" ToolTip="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Click="CloseTab_Click"
@@ -118,7 +121,15 @@
           </Grid>
         </Button>
         <Button Width="34" x:Name="FullScreen" Content="&#xE740;" Click="Full_Click"/>
-        <Button Width="34" ToolTip="Меню браузера (Alt+F)" Content="&#xE712;" Click="More_Click" x:Name="More"/>
+        <Grid Width="34" Height="36">
+          <Button Width="34" ToolTip="Меню браузера (Alt+F)" Content="&#xE712;" Click="More_Click" x:Name="More"/>
+          <Button x:Name="UpdateIndicator" Visibility="Collapsed" Click="UpdateIndicator_Click" Padding="0"
+                  MinWidth="0" Width="18" Height="16" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <Border Width="13" Height="13" CornerRadius="7" Background="{StaticResource Mint}">
+              <Path Data="M6.5,2.5V10 M3,6.5L6.5,10L10,6.5" Stroke="#122522" StrokeThickness="1.5" StrokeLineJoin="Round"/>
+            </Border>
+          </Button>
+        </Grid>
         <Rectangle Width="1" Height="18" Fill="#383D47" Margin="6,0"/>
         <Button Width="40" Content="&#xE921;" FontSize="11" ToolTip="Свернуть" Click="Min_Click"/>
         <Button Width="40" x:Name="Max" Content="&#xE922;" FontSize="11" ToolTip="Развернуть" Click="Max_Click"/>

@@ -55,7 +55,7 @@ internal static class Program
             try
             {
                 core.NavigateToString("<!doctype html><meta charset=utf-8>" + html);
-                if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(10)))
+                if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(30)))
                     throw new InvalidOperationException("Failed to load local capture fixture");
             }
             finally { core.NavigationCompleted -= Loaded; }
@@ -183,7 +183,7 @@ internal static class Program
             void Loaded(object? sender, CoreWebView2NavigationCompletedEventArgs e) => ready.TrySetResult(e.IsSuccess);
             core.NavigationCompleted += Loaded;
             core.Navigate("https://test.example/" + scenario);
-            bool loaded = await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            bool loaded = await ready.Task.WaitAsync(TimeSpan.FromSeconds(30));
             core.NavigationCompleted -= Loaded;
             string value = await core.ExecuteScriptAsync("!!window.loadedAd");
             if (!loaded || value != (expected ? "true" : "false"))

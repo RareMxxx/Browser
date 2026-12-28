@@ -13,10 +13,18 @@ public partial class Workspace
     {
         if (_disposed || index < 0 || index >= _state.Count || Address.WebUri(url) == null) return;
         var target = _panes[index];
-        if (IsExpanded && !target.Detached && target != Active) ToggleFocus();
-        ActivateWindow(target);
+        RevealPane(target);
         if (target.Empty) target.Open(url);
         else target.NewInner(url);
+    }
+
+    private void RevealPane(BrowserPane target)
+    {
+        if (ActivateWindow(target) || Window.GetWindow(this) is not MainWindow main) return;
+        main.Tabs.SelectedItem = _state;
+        if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
+        if (IsExpanded && target != Active) ToggleFocus();
+        main.Activate();
     }
 
     private bool ActivateWindow(BrowserPane pane)
@@ -30,6 +38,11 @@ public partial class Workspace
     private void ToggleDetach(BrowserPane pane)
     {
         if (_disposed) return;
+        if (pane.IsTabWindow)
+        {
+            ReturnTabWindow(pane);
+            return;
+        }
         if (_floating.TryGetValue(pane, out var existing))
         {
             existing.Close();
@@ -39,37 +52,7 @@ public partial class Workspace
         var slot = _slots[pane];
         var placeholder = (FrameworkElement)((DataTemplate)Resources["DetachedSlot"]).LoadContent();
         var frame = (DockPanel)((DataTemplate)Resources["FloatingFrame"]).LoadContent();
-        var host = new Window
-        {
-            Owner = owner, Icon = owner.Icon, WindowStyle = WindowStyle.None,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = owner.Background, UseLayoutRounding = true,
-            Title = $"{_state.Name} · Панель {_panes.IndexOf(pane) + 1}",
-            Width = Math.Clamp(pane.ActualWidth, 540, 1300),
-            Height = Math.Clamp(pane.ActualHeight + 40, 390, 950),
-            MinWidth = 390, MinHeight = 245, Content = frame
-        };
-        WindowChrome.SetWindowChrome(host, new WindowChrome
-        {
-            CaptionHeight = 33, ResizeBorderThickness = new Thickness(5),
-            GlassFrameThickness = new Thickness(0), UseAeroCaptionButtons = false
-        });
-        host.StateChanged += (_, _) =>
-        {
-            bool maximized = host.WindowState == WindowState.Maximized;
-            frame.Margin = maximized ? SystemParameters.WindowResizeBorderThickness : new Thickness(0);
-            pane.SetExpanded(maximized);
-        };
-        host.PreviewKeyDown += (_, e) =>
-        {
-            if (owner.HandlePaneShortcut(pane, e)) return;
-            var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            bool maximize = Hotkey.Match(_session, key, Keyboard.Modifiers) == "expand";
-            bool restore = Keyboard.Modifiers == ModifierKeys.None && key == Key.Escape && host.WindowState == WindowState.Maximized;
-            if ((!maximize && !restore) || e.OriginalSource is TextBox) return;
-            e.Handled = true;
-            if (!e.IsRepeat) Dispatcher.InvokeAsync(() => { if (host.IsVisible) ToggleMaximize(host); });
-        };
+        var host = CreateHost(owner, pane, frame, pane.RenderSize);
 
         // Move the entire control, including every live WebView. Reattach it before
         // Windows tears down the detached HWND. Closing the workspace disposes it.
@@ -81,6 +64,7 @@ public partial class Workspace
             if (_disposed) return;
             slot.Children.Clear();
             slot.Children.Add(pane);
+            pane.SetHostMinimized(false);
             pane.SetExpanded(false);
             ApplyBars(pane);
             RefreshSleep();
@@ -103,6 +87,50 @@ public partial class Workspace
         _changed();
     }
 
+    private Window CreateHost(MainWindow owner, BrowserPane pane, DockPanel frame, Size size)
+    {
+        var host = new Window
+        {
+            Owner = pane.IsTabWindow ? null : owner, Icon = owner.Icon, WindowStyle = WindowStyle.None,
+            WindowStartupLocation = pane.IsTabWindow ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
+            Background = owner.Background, UseLayoutRounding = true,
+            Title = pane.IsTabWindow ? $"{_state.Name} · Вкладки" : $"{_state.Name} · Панель {_panes.IndexOf(pane) + 1}",
+            Width = Math.Clamp(size.Width, 540, 1300),
+            Height = Math.Clamp(size.Height + 40, 390, 950),
+            MinWidth = 390, MinHeight = 245, Content = frame
+        };
+        WindowChrome.SetWindowChrome(host, new WindowChrome
+        {
+            CaptionHeight = 33, ResizeBorderThickness = new Thickness(5),
+            GlassFrameThickness = new Thickness(0), UseAeroCaptionButtons = false
+        });
+        host.StateChanged += (_, _) =>
+        {
+            bool maximized = host.WindowState == WindowState.Maximized;
+            frame.Margin = maximized ? SystemParameters.WindowResizeBorderThickness : new Thickness(0);
+            pane.SetExpanded(maximized);
+            pane.SetHostMinimized(host.WindowState == WindowState.Minimized);
+            RefreshSleep();
+        };
+        host.PreviewKeyDown += (_, e) =>
+        {
+            if (owner.HandlePaneShortcut(pane, e)) return;
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (pane.IsTabWindow && Hotkey.Match(_session, key, Keyboard.Modifiers) == "close")
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) Dispatcher.InvokeAsync(() => { if (host.IsVisible) pane.CloseInner(); });
+                return;
+            }
+            bool maximize = Hotkey.Match(_session, key, Keyboard.Modifiers) == "expand";
+            bool restore = Keyboard.Modifiers == ModifierKeys.None && key == Key.Escape && host.WindowState == WindowState.Maximized;
+            if ((!maximize && !restore) || e.OriginalSource is TextBox) return;
+            e.Handled = true;
+            if (!e.IsRepeat) Dispatcher.InvokeAsync(() => { if (host.IsVisible) ToggleMaximize(host); });
+        };
+        return host;
+    }
+
     private void ActivateDetached(object sender, RoutedEventArgs e) =>
         ActivateWindow((BrowserPane)((Button)sender).DataContext);
 
@@ -123,5 +151,10 @@ public partial class Workspace
         Window.GetWindow((Button)sender).WindowState = WindowState.Minimized;
 
     private void FloatMaximize(object sender, RoutedEventArgs e) => ToggleMaximize(Window.GetWindow((Button)sender));
-    private void FloatReturn(object sender, RoutedEventArgs e) => Window.GetWindow((Button)sender).Close();
+    private void FloatClose_Click(object sender, RoutedEventArgs e) => Window.GetWindow((Button)sender).Close();
+    private void FloatReturn(object sender, RoutedEventArgs e)
+    {
+        var host = Window.GetWindow((Button)sender);
+        if (_floating.FirstOrDefault(entry => entry.Value == host).Key is { } pane) ToggleDetach(pane);
+    }
 }

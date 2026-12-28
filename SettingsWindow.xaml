@@ -85,19 +85,62 @@
                 <Button Style="{StaticResource ControlButton}" Click="Import" Content="Восстановить из файла…"/>
               </StackPanel>
             </StackPanel>
-            <StackPanel Visibility="Collapsed">
-              <TextBlock x:Name="Version" Style="{StaticResource Heading}"/>
-              <TextBlock Style="{StaticResource Note}" Text="Для доступа к приватным релизам нужен токен GitHub только для RareMxxx/Browser с правом Contents на чтение. Токен защищён Windows и привязан к вашей учётной записи."/>
-              <TextBlock x:Name="TokenState" Margin="0,0,0,8" Foreground="{StaticResource Mint}"/>
-              <PasswordBox x:Name="Token" Padding="8,6" Background="#242D3B" Foreground="White" BorderBrush="#495367"
-                           MaxLength="512" AutomationProperties.Name="Токен GitHub"/>
-              <StackPanel Orientation="Horizontal" Margin="0,12,0,20">
-                <Button Style="{StaticResource ControlButton}" Click="SaveToken" Content="Сохранить токен"/>
-                <Button Style="{StaticResource ControlButton}" Click="ForgetToken" Content="Удалить токен"/>
+            <StackPanel x:Name="UpdatesPage" Visibility="Collapsed">
+              <DockPanel Margin="0,0,0,12">
+                <TextBlock x:Name="Edition" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource Mint}"/>
+                <TextBlock x:Name="Version" Style="{StaticResource Heading}" Margin="0"/>
+              </DockPanel>
+              <Border Background="#1B222E" CornerRadius="8" Padding="14,11">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel TextElement.Foreground="#ABB6C9">
+                    <TextBlock Text="Последняя версия" LineHeight="22"/>
+                    <TextBlock Text="Дата публикации" LineHeight="22"/>
+                    <TextBlock Text="Последняя проверка" LineHeight="22"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Margin="20,0,0,0">
+                    <TextBlock x:Name="LatestVersion" LineHeight="22" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="Published" LineHeight="22"/>
+                    <TextBlock x:Name="LastCheck" LineHeight="22"/>
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <TextBlock x:Name="UpdateMessage" TextWrapping="Wrap" Margin="0,12,0,10" AutomationProperties.LiveSetting="Polite"/>
+              <DockPanel x:Name="DownloadProgress" Margin="0,0,0,12" Visibility="Collapsed">
+                <TextBlock x:Name="ProgressText" DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="#C3CEDF"/>
+                <ProgressBar x:Name="Progress" Height="6" VerticalAlignment="Center" Minimum="0" Maximum="100"
+                             Background="#293442" Foreground="{StaticResource Mint}" BorderThickness="0" AutomationProperties.Name="Загрузка обновления"/>
+              </DockPanel>
+              <WrapPanel>
+                <Button x:Name="Check" Style="{StaticResource ControlButton}" Click="CheckUpdates" Content="Проверить сейчас"/>
+                <Button x:Name="Install" Style="{StaticResource ControlButton}" Click="InstallUpdate" Background="#244740"
+                        Foreground="{StaticResource Mint}" Content="Скачать и установить"/>
+                <Button x:Name="Cancel" Style="{StaticResource ControlButton}" Click="CancelUpdate" Content="Отменить"/>
+                <Button x:Name="Rollback" Style="{StaticResource ControlButton}" Click="RollbackUpdate" Content="Вернуть предыдущую версию"/>
+              </WrapPanel>
+              <CheckBox x:Name="Updates" Margin="0,14,0,14" Content="Проверять обновления при запуске"/>
+              <StackPanel x:Name="NotesPanel" Visibility="Collapsed">
+                <TextBlock Text="Что нового" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock x:Name="ReleaseNotes" TextWrapping="Wrap" Foreground="#D2DBEA" LineHeight="20" Margin="0,0,0,16"/>
               </StackPanel>
-              <CheckBox x:Name="Updates" Content="Проверять обновления при запуске"/>
-              <Button x:Name="Check" Style="{StaticResource ControlButton}" Click="CheckUpdates" HorizontalAlignment="Left" Content="Проверить сейчас"/>
-              <TextBlock Style="{StaticResource Note}" Margin="0,12,0,0" Text="Установка начнётся только после подтверждения."/>
+              <Border Height="1" Background="#303847" Margin="0,0,0,12"/>
+              <Expander x:Name="Credentials" Foreground="#C3CEDF" Margin="0,0,0,4">
+                <Expander.Header>
+                  <TextBlock x:Name="TokenState" TextWrapping="Wrap" Foreground="#C3CEDF"/>
+                </Expander.Header>
+                <StackPanel Margin="0,10,0,0">
+                  <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" Text="Публичные релизы доступны без токена. Для закрытого репозитория разрешите только чтение содержимого RareMxxx/Browser. Windows защищает токен в вашей учётной записи."/>
+                  <PasswordBox x:Name="Token" Padding="8,6" Background="#242D3B" Foreground="White" BorderBrush="#495367"
+                               MaxLength="512" AutomationProperties.Name="Токен GitHub"/>
+                  <WrapPanel Margin="0,10,0,4">
+                    <Button Style="{StaticResource ControlButton}" Click="SaveToken" Content="Сохранить токен"/>
+                    <Button x:Name="DeleteToken" Style="{StaticResource ControlButton}" Click="ForgetToken" Content="Удалить токен"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Expander>
             </StackPanel>
           </Grid>
         </ScrollViewer>

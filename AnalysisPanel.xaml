@@ -69,62 +69,133 @@
       <EventSetter Event="Click" Handler="QuickPrompt"/>
     </Style>
   </UserControl.Resources>
-  <Border Background="#171E29" CornerRadius="10" BorderBrush="#2C3746" BorderThickness="1" Padding="14,10,14,13">
+  <Border Background="#171E29" CornerRadius="10" BorderBrush="#2C3746" BorderThickness="1" Padding="12,8,12,10">
     <DockPanel>
-      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-        <Button DockPanel.Dock="Right" ToolTip="Закрыть и очистить" Content="&#xE711;" Click="Close_Click" FontSize="12"/>
-        <Button x:Name="Config" DockPanel.Dock="Right" ToolTip="Режим ИИ и модель" Content="&#xE713;" Click="Config_Click"/>
-        <Button x:Name="Clear" DockPanel.Dock="Right" ToolTip="Очистить анализ" Content="&#xE74D;" Click="Clear_Click"/>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+        <Button DockPanel.Dock="Right" ToolTip="Скрыть панель и остановить запрос" Content="&#xE711;" Click="Close_Click" FontSize="12"/>
+        <Button x:Name="Config" DockPanel.Dock="Right" ToolTip="Подключение и модель" Content="&#xE713;" Click="Config_Click"/>
+        <Button x:Name="Clear" DockPanel.Dock="Right" ToolTip="Удалить диалог" Content="&#xE74D;" Click="Clear_Click"/>
+        <Button x:Name="NewChat" DockPanel.Dock="Right" ToolTip="Новый диалог" Content="&#xE710;" Click="New_Click"/>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Path Data="{StaticResource Sparkle}" Fill="{StaticResource Mint}" Width="20" Height="20" Stretch="Uniform"/>
-          <TextBlock FontWeight="SemiBold" FontSize="17" Text="Анализ" Margin="9,0,0,0"/>
+          <Path Data="{StaticResource Sparkle}" Fill="{StaticResource Mint}" Width="19" Height="19" Stretch="Uniform"/>
+          <TextBlock FontWeight="SemiBold" FontSize="16" Text="Ассистент" Margin="8,0,0,0"/>
         </StackPanel>
       </DockPanel>
-      <Border x:Name="Message" DockPanel.Dock="Bottom" Background="#363031" CornerRadius="6" Padding="9,6"
-              Margin="0,8,0,0" Visibility="Collapsed">
-        <TextBlock x:Name="Status" Style="{StaticResource Label}" Foreground="#FFD2A8"/>
+      <Border x:Name="Message" DockPanel.Dock="Bottom" Background="#363031" CornerRadius="6" Padding="8,4"
+              Margin="0,6,0,0" Visibility="Collapsed">
+        <ScrollViewer MaxHeight="62" VerticalScrollBarVisibility="Auto">
+          <TextBlock x:Name="Status" Style="{StaticResource Label}" Foreground="#FFD2A8" FontSize="12"/>
+        </ScrollViewer>
       </Border>
-      <ScrollViewer x:Name="Settings" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-        <StackPanel Margin="0,8,3,0">
-          <TextBlock Text="Свой API" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
-          <TextBlock Style="{StaticResource Label}" Text="Провайдер получит ключ, вопрос и материал. Возможна оплата по его тарифам."/>
-          <UniformGrid Columns="2" Margin="0,12,0,0">
-            <Button Content="OpenAI" Style="{StaticResource Action}" Margin="0,0,4,0"
-                    Click="UseOpenAI" ToolTip="Подставить настройки OpenAI"/>
-            <Button Content="DeepSeek" Style="{StaticResource Action}" Margin="4,0,0,0"
-                    Click="UseDeepSeek" ToolTip="Подставить адрес и модель DeepSeek Flash"/>
-          </UniformGrid>
-          <TextBlock Text="Адрес API" Margin="0,12,0,7" FontWeight="SemiBold"/>
-          <TextBox x:Name="ApiAddress" Style="{StaticResource Editor}" AcceptsReturn="False" MaxLength="1024" AutomationProperties.Name="Адрес API"/>
-          <TextBlock Style="{StaticResource Label}" Margin="0,5,0,0" Text="Для OpenAI оставьте пустым. Для другого сервиса укажите HTTPS-адрес до /chat/completions включительно."/>
-          <TextBlock Text="Ключ API" Margin="0,18,0,7" FontWeight="SemiBold"/>
-          <PasswordBox x:Name="Secret" MaxLength="1024" Background="#10161F" BorderBrush="#3B4859" Padding="8"
-                       Foreground="White" CaretBrush="White" AutomationProperties.Name="Ключ API"/>
-          <TextBlock x:Name="KeyState" Margin="0,5,0,0" Style="{StaticResource Label}"/>
-          <CheckBox x:Name="Remember" Margin="0,14,0,4" Foreground="White" VerticalContentAlignment="Center"
-                    Content="Сохранить ключ на этом ПК"/>
-          <TextBlock Style="{StaticResource Label}" Text="Windows зашифрует ключ для вашей учётной записи. Без галочки он действует до закрытия браузера."/>
-          <TextBlock Text="Модель" Margin="0,18,0,7" FontWeight="SemiBold"/>
-          <TextBox x:Name="Model" Style="{StaticResource Editor}" AcceptsReturn="False" MaxLength="100" TextWrapping="NoWrap"
-                   VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Модель API"/>
-          <CheckBox x:Name="Vision" Content="Модель поддерживает изображения" Foreground="White" Margin="0,10,0,12"/>
-          <UniformGrid Columns="2">
-            <Button Content="Применить" Style="{StaticResource Primary}" Margin="0,0,4,0" Click="ApplyKey"/>
-            <Button Content="Назад" Style="{StaticResource Action}" Margin="4,0,0,0" Click="Config_Click"/>
-          </UniformGrid>
-          <Button x:Name="Forget" Style="{StaticResource Action}" Foreground="#FFB7A2" Background="Transparent"
-                  Content="Удалить ключ" Click="ForgetKey" Margin="0,8,0,0"/>
-        </StackPanel>
-      </ScrollViewer>
-      <Grid x:Name="Analysis">
+      <Grid x:Name="Settings" Visibility="Collapsed">
         <Grid.RowDefinitions>
           <RowDefinition Height="*"/>
           <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <ScrollViewer x:Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Margin="0,0,2,0">
+        <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="Fields" Margin="0,4,5,0">
+            <TextBlock Text="Подключение" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <TextBlock Style="{StaticResource Label}" Text="Проверка отправит короткий тест без истории и вложений. Провайдер может списать плату за запросы."/>
+            <UniformGrid Columns="2" Margin="0,10,0,0">
+              <Button Content="OpenAI" Style="{StaticResource Action}" Margin="0,0,3,0" Click="UseOpenAI" ToolTip="Подставить настройки OpenAI"/>
+              <Button Content="DeepSeek" Style="{StaticResource Action}" Margin="3,0,0,0" Click="UseDeepSeek" ToolTip="Подставить настройки DeepSeek Flash"/>
+            </UniformGrid>
+            <TextBlock Text="Формат API" Margin="0,12,0,6" FontWeight="SemiBold"/>
+            <ComboBox x:Name="Protocol" Height="30" Foreground="#10161F" SelectedIndex="0" AutomationProperties.Name="Формат API">
+              <ComboBoxItem Content="Responses"/>
+              <ComboBoxItem Content="Chat Completions"/>
+              <ComboBoxItem Content="DeepSeek · Chat Completions"/>
+            </ComboBox>
+            <TextBlock Text="Адрес API" Margin="0,12,0,6" FontWeight="SemiBold"/>
+            <TextBox x:Name="ApiAddress" Style="{StaticResource Editor}" AcceptsReturn="False" MaxLength="1024" AutomationProperties.Name="Адрес API"/>
+            <TextBlock x:Name="AddressHint" Style="{StaticResource Label}" FontSize="12" Margin="0,5,0,0"/>
+            <TextBlock Text="Ключ API" Margin="0,12,0,6" FontWeight="SemiBold"/>
+            <PasswordBox x:Name="Secret" MaxLength="1024" Background="#10161F" BorderBrush="#3B4859" Padding="8"
+                         Foreground="White" CaretBrush="White" AutomationProperties.Name="Ключ API"/>
+            <TextBlock x:Name="KeyState" Margin="0,5,0,0" Style="{StaticResource Label}"/>
+            <CheckBox x:Name="Remember" Margin="0,10,0,4" Foreground="White" VerticalContentAlignment="Center"
+                      Content="Сохранить ключ на этом ПК"/>
+            <TextBlock Style="{StaticResource Label}" FontSize="12" Text="Windows зашифрует ключ для вашей учётной записи. Без галочки он действует до выхода."/>
+            <TextBlock Text="Модель" Margin="0,12,0,6" FontWeight="SemiBold"/>
+            <TextBox x:Name="Model" Style="{StaticResource Editor}" AcceptsReturn="False" MaxLength="100" TextWrapping="NoWrap"
+                     VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Модель API"/>
+            <CheckBox x:Name="Vision" Content="Модель поддерживает изображения" Foreground="White" Margin="0,9,0,12"/>
+            <TextBlock Text="Генерация" FontWeight="SemiBold" FontSize="15" Margin="0,6,0,8"/>
+            <UniformGrid Columns="2">
+              <StackPanel Margin="0,0,4,0">
+                <TextBlock Text="Лимит токенов" Margin="0,0,0,6"/>
+                <TextBox x:Name="TokenLimit" MaxLength="6" Style="{StaticResource Editor}" AcceptsReturn="False" AutomationProperties.Name="Лимит токенов"/>
+              </StackPanel>
+              <StackPanel Margin="4,0,0,0">
+                <TextBlock Text="Температура" Margin="0,0,0,6"/>
+                <TextBox x:Name="Temperature" MaxLength="8" Style="{StaticResource Editor}" AcceptsReturn="False" AutomationProperties.Name="Температура"/>
+              </StackPanel>
+            </UniformGrid>
+            <TextBlock x:Name="TemperatureHint" Style="{StaticResource Label}" FontSize="12" Margin="0,5,0,0"/>
+            <TextBlock Text="Рассуждение" Margin="0,10,0,6"/>
+            <ComboBox x:Name="Effort" Height="30" Foreground="#10161F" AutomationProperties.Name="Рассуждение"/>
+            <StackPanel x:Name="TokenChoice" Visibility="Collapsed">
+              <TextBlock Text="Параметр лимита" Margin="0,10,0,6"/>
+              <ComboBox x:Name="TokenField" Height="30" Foreground="#10161F" SelectedIndex="0" AutomationProperties.Name="Параметр лимита">
+                <ComboBoxItem Content="Автоматически"/>
+                <ComboBoxItem Content="max_tokens"/>
+                <ComboBoxItem Content="max_completion_tokens"/>
+              </ComboBox>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,6" Text="Задавайте только поддерживаемые моделью параметры. В лимит могут входить токены рассуждения."/>
+            <Button x:Name="Forget" Style="{StaticResource Action}" Foreground="#FFB7A2" Background="Transparent"
+                    Content="Удалить ключ" Click="ForgetKey" Margin="0,4,0,6"/>
+          </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="1" Margin="0,8,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Button x:Name="Apply" Content="Применить" Style="{StaticResource Primary}" Click="ApplyKey"/>
+          <Button x:Name="Test" Grid.Column="1" Content="Проверить" Margin="5,0" Style="{StaticResource Action}" Click="Test_Click" ToolTip="Проверить подключение тестовым запросом"/>
+          <Button x:Name="Back" Grid.Column="2" Content="Назад" Style="{StaticResource Action}" Click="Config_Click"/>
+        </Grid>
+      </Grid>
+      <Grid x:Name="Analysis">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,6">
+          <Button x:Name="Retry" DockPanel.Dock="Right" ToolTip="Повторить последний запрос с тем же материалом" Content="&#xE72C;" Click="Retry_Click"/>
+          <Button x:Name="Chats" Click="PickChat" ToolTip="История диалогов" Height="31">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <Border Background="#293445" CornerRadius="7" Padding="10,0">
+                  <ContentPresenter VerticalAlignment="Center"/>
+                </Border>
+              </ControlTemplate>
+            </Button.Template>
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+              <TextBlock x:Name="ChatName" FontFamily="Segoe UI" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="#F2F5FB"/>
+            </DockPanel>
+          </Button>
+        </DockPanel>
+        <ScrollViewer Grid.Row="1" x:Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,0,3,0">
+            <StackPanel x:Name="Intro" Margin="2,14,2,12">
+              <TextBlock FontSize="16" FontWeight="SemiBold" Text="Чем помочь?"/>
+              <TextBlock Margin="0,8,0,6" Style="{StaticResource Label}" Text="Задайте вопрос или прикрепите материал из открытой вкладки. Перед отправкой можно проверить и отредактировать текст."/>
+              <TextBlock x:Name="RegionHelp" Style="{StaticResource Label}"/>
+            </StackPanel>
+            <Button x:Name="Earlier" Style="{StaticResource Action}" Content="Показать предыдущие сообщения" Click="Earlier_Click" Visibility="Collapsed"/>
+            <StackPanel x:Name="Transcript"/>
+            <StackPanel x:Name="Live" Visibility="Collapsed">
+              <TextBlock x:Name="LiveQuestion" TextWrapping="Wrap" Foreground="#92E7CE" Margin="0,8,0,5"/>
+              <TextBlock x:Name="LiveLabel" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+              <TextBlock x:Name="LiveAnswer" FontSize="14" TextWrapping="Wrap" Foreground="#E2EAF5"/>
+            </StackPanel>
             <Button x:Name="SourceButton" Click="PickSource" HorizontalContentAlignment="Stretch"
-                    ToolTip="Выбрать панель" Margin="0,0,0,9">
+                    ToolTip="Выбрать панель для нового вложения" Margin="0,12,0,6">
               <Button.Template>
                 <ControlTemplate TargetType="Button">
                   <Border Background="#10161F" CornerRadius="7" Padding="10,0">
@@ -137,27 +208,14 @@
                 <TextBlock x:Name="SourceName" FontFamily="Segoe UI" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="#D6DFEE"/>
               </DockPanel>
             </Button>
-            <UniformGrid x:Name="Modes" Columns="2">
-              <Button Style="{StaticResource Action}" Click="Page_Click" Margin="0,0,4,0" ToolTip="Получить текст страницы">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE8A5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                  <TextBlock Text="Страница"/>
-                </StackPanel>
-              </Button>
-              <Button x:Name="RegionButton" ToolTipService.ShowOnDisabled="True" Style="{StaticResource Action}" Click="Region_Click" Margin="4,0,0,0" ToolTip="Выделить прямоугольник мышью">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE7A8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                  <TextBlock Text="Область"/>
-                </StackPanel>
-              </Button>
+            <UniformGrid x:Name="Modes" Columns="3">
+              <Button x:Name="PageButton" Content="Страница" Style="{StaticResource Action}" Click="Page_Click" Margin="0,0,3,0" Padding="2,0" ToolTip="Прикрепить текст всей страницы"/>
+              <Button x:Name="SelectionButton" Content="Выделение" Style="{StaticResource Action}" Click="Selection_Click" Margin="1,0" Padding="2,0" ToolTip="Прикрепить выделенный на странице текст"/>
+              <Button x:Name="RegionButton" Content="Область" ToolTipService.ShowOnDisabled="True" Style="{StaticResource Action}" Click="Region_Click" Margin="3,0,0,0" Padding="2,0"/>
             </UniformGrid>
-            <StackPanel x:Name="Intro" Margin="2,24,2,0">
-              <TextBlock FontSize="16" FontWeight="SemiBold" Text="Что разобрать?"/>
-              <TextBlock Margin="0,10,0,8" Style="{StaticResource Label}" Text="«Страница» возьмёт текст, в том числе ниже видимой части. Лишнее можно удалить перед отправкой."/>
-              <TextBlock x:Name="RegionHelp" Style="{StaticResource Label}" Text="«Область» позволит обвести график, таблицу или любой фрагмент страницы мышью."/>
-            </StackPanel>
-            <StackPanel x:Name="Snapshot" Visibility="Collapsed" Margin="0,13,0,0">
+            <StackPanel x:Name="Snapshot" Visibility="Collapsed" Margin="0,8,0,0">
               <DockPanel>
+                <Button DockPanel.Dock="Right" Content="&#xE711;" Click="RemoveSource" FontSize="12" ToolTip="Убрать вложение"/>
                 <Button x:Name="Fold" DockPanel.Dock="Right" Content="&#xE70E;" Click="TogglePreview" FontSize="12" ToolTip="Свернуть или развернуть содержимое"/>
                 <TextBlock x:Name="Origin" Foreground="{StaticResource Mint}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
               </DockPanel>
@@ -171,33 +229,30 @@
                 <TextBlock x:Name="PreviewAdvice" Style="{StaticResource Label}" FontSize="12" Margin="0,6,0,0"/>
               </StackPanel>
             </StackPanel>
-            <StackPanel x:Name="Result" Visibility="Collapsed" Margin="0,14,0,2">
-              <DockPanel>
-                <Button DockPanel.Dock="Right" ToolTip="Скопировать ответ" Click="CopyAnswer" Content="&#xE8C8;"/>
-                <TextBlock FontWeight="SemiBold" Text="Ответ" FontSize="15" VerticalAlignment="Center"/>
-              </DockPanel>
-              <TextBox x:Name="Answer" Style="{StaticResource Editor}" IsReadOnly="True" Background="Transparent" Padding="0,4"
-                       FontSize="14" VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Ответ ИИ"/>
-            </StackPanel>
           </StackPanel>
         </ScrollViewer>
-        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+        <StackPanel Grid.Row="2" Margin="0,7,0,0">
           <WrapPanel x:Name="Presets">
             <Button Style="{StaticResource Quick}" Content="Кратко" Tag="Кратко изложи главное в нескольких пунктах."/>
             <Button Style="{StaticResource Quick}" Content="Выводы" Tag="Какие выводы можно сделать? Приведи подтверждения и укажи, каких данных не хватает."/>
             <Button Style="{StaticResource Quick}" Content="Перевод" Tag="Переведи на русский, сохрани структуру и все числа."/>
           </WrapPanel>
           <Grid>
-            <TextBox x:Name="Prompt" Height="75" MaxLength="4000" Style="{StaticResource Editor}" AutomationProperties.Name="Вопрос об источнике"/>
-            <TextBlock x:Name="Hint" Text="Задайте вопрос или выберите подсказку" Foreground="#8D9AAE" Margin="10,9" TextWrapping="Wrap" IsHitTestVisible="False"/>
+            <TextBox x:Name="Prompt" Height="65" MaxLength="4000" Style="{StaticResource Editor}" AutomationProperties.Name="Вопрос"/>
+            <TextBlock x:Name="Hint" Text="Задайте вопрос" Foreground="#8D9AAE" Margin="10,9" TextWrapping="Wrap" IsHitTestVisible="False"/>
           </Grid>
-          <DockPanel Margin="0,9,0,0">
+          <DockPanel Margin="0,7,0,0">
             <Button DockPanel.Dock="Right" x:Name="Send" Style="{StaticResource Primary}" Click="Send_Click" Padding="13,0" ToolTip="Ctrl+Enter"/>
-            <Button x:Name="Connection" Click="Config_Click" HorizontalAlignment="Left" ToolTip="Режим ИИ и модель" Margin="0,0,6,0">
+            <Button x:Name="Connection" Click="Config_Click" HorizontalAlignment="Left" ToolTip="Подключение и модель" Margin="0,0,6,0">
               <TextBlock x:Name="ConnectionName" FontFamily="Segoe UI" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="#B2C7D7"/>
             </Button>
           </DockPanel>
-          <TextBlock x:Name="Disclosure" Style="{StaticResource Label}" FontSize="12" Margin="0,7,0,0" Text=""/>
+          <UniformGrid Columns="2" Margin="0,7,0,0">
+            <CheckBox x:Name="AutoScroll" IsChecked="True" Content="Автопрокрутка" Foreground="#CED8E4" FontSize="12" Click="Scroll_Click"/>
+            <CheckBox x:Name="Keep" Content="История на ПК" Foreground="#CED8E4" FontSize="12" Click="Keep_Click"
+                      ToolTip="Сохранять диалоги и отправленные вложения в зашифрованном виде для вашей учётной записи Windows"/>
+          </UniformGrid>
+          <TextBlock x:Name="Disclosure" Style="{StaticResource Label}" FontSize="12" Margin="0,5,0,0" Text=""/>
         </StackPanel>
       </Grid>
     </DockPanel>

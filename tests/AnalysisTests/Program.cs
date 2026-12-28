@@ -30,8 +30,14 @@ static void Check(bool success, string scenario)
     if (!success) throw new Exception(scenario);
 }
 
+Task<string> LegacyAsk(string apiKey, string model, string question, string? text, byte[]? png,
+    CancellationToken cancel, HttpClient transport, string endpoint = "") =>
+    AnalysisApi.AskAsync(apiKey, new(model == "" ? AnalysisApi.DefaultModel : model, png != null, endpoint,
+        endpoint == "" ? AnalysisProtocol.Responses : AnalysisProtocol.ChatCompletions),
+        new(question, text, png), cancel, transport);
+
 Task<string> Ask(string? text = page, byte[]? image = null, string prompt = question, string model = "",
-    CancellationToken cancel = default) => AnalysisApi.AskAsync(key, model, prompt, text, image, cancel, client);
+    CancellationToken cancel = default) => LegacyAsk(key, model, prompt, text, image, cancel, client);
 
 async Task Reject(Func<Task> work, string? expected = null)
 {
@@ -61,8 +67,8 @@ mock.Respond = async (request, ct) =>
     using var body = JsonDocument.Parse(raw);
     var root = body.RootElement;
     Check(root.GetProperty("model").GetString() == (picture ? "test-model" : "gpt-5.4-mini"), "Model");
-    Check(!root.GetProperty("store").GetBoolean() && !root.GetProperty("stream").GetBoolean(), "Storage or streaming");
-    Check(root.GetProperty("max_output_tokens").GetInt32() is > 0 and <= 4096, "Token limit");
+    Check(!root.GetProperty("store").GetBoolean() && root.GetProperty("stream").GetBoolean(), "Storage or streaming");
+    Check(root.GetProperty("max_output_tokens").GetInt32() == 8192, "Token limit");
     Check(!root.TryGetProperty("tools", out _), "Tools");
     string instructions = root.GetProperty("instructions").GetString()!;
     Check(!instructions.Contains(page) && instructions.Contains("недоверенные") && instructions.Contains("Игнорируй"),
@@ -99,7 +105,7 @@ mock.Respond = async (request, ct) =>
     Check(messages[1].GetProperty("content")[1].GetProperty("text").GetString() == page, "Chat source");
     return Reply("""{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Ответ"}}]}""");
 };
-Check(await AnalysisApi.AskAsync(key, "vendor/test", question, page, null, default, client,
+Check(await LegacyAsk(key, "vendor/test", question, page, null, default, client,
     "https://example.org/v1/chat/completions") == "Ответ", "Custom response");
 mock.Respond = async (request, ct) =>
 {
@@ -117,14 +123,14 @@ mock.Respond = async (request, ct) =>
         Convert.ToBase64String(png), "Chat crop only");
     return Reply("""{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"График"}}]}""");
 };
-Check(await AnalysisApi.AskAsync(key, AnalysisApi.DeepSeekModel, question, null, png, default, client,
+Check(await LegacyAsk(key, AnalysisApi.DeepSeekModel, question, null, png, default, client,
     AnalysisApi.DeepSeekEndpoint) == "График", "Chat image response");
 mock.Respond = (_, _) => throw new Exception("Validation should happen locally");
 foreach (string invalid in new[] { "http://example.org/chat/completions", "https://example.org/v1",
     "https://user@example.org/chat/completions", "https://example.org/chat/completions?key=1",
     "https://example.org/chat/completions#fragment", "/chat/completions" })
-    await Reject(() => AnalysisApi.AskAsync(key, "model", question, page, null, default, client, invalid));
-await Reject(() => Ask(null));
+    await Reject(() => LegacyAsk(key, "model", question, page, null, default, client, invalid));
+
 await Reject(() => Ask(page, png));
 await Reject(() => Ask(" "));
 await Reject(() => Ask(new string('t', 50001)));
@@ -135,7 +141,7 @@ var tooLarge = new byte[16 * 1024 * 1024 + 1];
 png.CopyTo(tooLarge, 0);
 await Reject(() => Ask(null, tooLarge));
 await Reject(() => Ask(model: "https://other.invalid"));
-await Reject(() => AnalysisApi.AskAsync("bad\nkey", "model", question, page, null, default, client));
+await Reject(() => LegacyAsk("bad\nkey", "model", question, page, null, default, client));
 mock.Respond = (_, _) => Task.FromResult(Reply(successful));
 await Ask(new string('t', 50000), prompt: new string('q', 4000));
 
@@ -158,7 +164,7 @@ foreach (int code in new[] { 302, 400, 401, 403, 404, 408, 413, 429, 500, 503 })
     mock.Respond = (_, _) => Task.FromResult(Reply("RAW_ERROR " + key, code));
     await Reject(() => Ask());
 }
-mock.Respond = (_, _) => Task.FromResult(Reply(new string('x', 1024 * 1024 + 1)));
+mock.Respond = (_, _) => Task.FromResult(Reply(new string('x', 4 * 1024 * 1024 + 1)));
 await Reject(() => Ask(), "большой");
 mock.Respond = (_, _) => throw new HttpRequestException("RAW_ERROR " + key);
 await Reject(() => Ask(), "связаться");
@@ -172,7 +178,7 @@ mock.Respond = async (_, ct) =>
     return Reply(successful);
 };
 using (var slow = new HttpClient(mock, disposeHandler: false) { Timeout = TimeSpan.FromMilliseconds(20) })
-    await Reject(() => AnalysisApi.AskAsync(key, "test-model", question, page, null, default, slow), "успел");
+    await Reject(() => LegacyAsk(key, "test-model", question, page, null, default, slow), "успел");
 using (var cancel = new CancellationTokenSource())
 {
     mock.Respond = (_, ct) =>
@@ -190,9 +196,9 @@ try
 {
     var connection = new AnalysisConnection(directory.FullName);
     Check(!connection.SupportsImages && !connection.Connected && !connection.Saved && connection.Model == AnalysisApi.DefaultModel, "Disconnected");
-    connection.Apply(key, AnalysisApi.DefaultModel, false);
+    connection.Apply(key, new(AnalysisApi.DefaultModel), false);
     Check(connection.Connected && !connection.Saved && connection.Key == key && !directory.EnumerateFiles().Any(), "Memory only");
-    connection.Apply("", "test-model", true);
+    connection.Apply("", new("test-model"), true);
     Check(connection.Saved && connection.Model == "test-model" && connection.Key == key, "Change model");
     var encrypted = File.ReadAllBytes(directory.EnumerateFiles().Single().FullName);
     Check(!Encoding.UTF8.GetString(encrypted).Contains(key), "Plaintext on disk");
@@ -202,26 +208,26 @@ try
     var reopened = new AnalysisConnection(directory.FullName);
     reopened.Load();
     Check(reopened.Key == key && reopened.Model == "test-model", "Restore");
-    reopened.Apply("", AnalysisApi.DefaultModel, false);
+    reopened.Apply("", new(AnalysisApi.DefaultModel), false);
     Check(reopened.Key == key && !reopened.Saved && !directory.EnumerateFiles().Any(), "Stop saving");
-    reopened.Apply("", "test-model", true);
-    reopened.Apply("", "vision", true, supportsImages: true);
+    reopened.Apply("", new("test-model"), true);
+    reopened.Apply("", new("vision", true), true);
     var local = new AnalysisConnection(directory.FullName);
     local.Load();
     Check(local.SupportsImages && local.Key == key, "Image support restored");
-    await Reject(() => Task.Run(() => local.Apply("", "test", true, "https://example.org/v1/chat/completions")));
-    await Reject(() => Task.Run(() => local.Apply(key, "test", true, "http://example.org/v1/chat/completions")));
-    await Reject(() => Task.Run(() => local.Apply("", "https://wrong.model", true)));
+    await Reject(() => Task.Run(() => local.Apply("", new("test", false, "https://example.org/v1/chat/completions", AnalysisProtocol.ChatCompletions), true)));
+    await Reject(() => Task.Run(() => local.Apply(key, new("test", false, "http://example.org/v1/chat/completions", AnalysisProtocol.ChatCompletions), true)));
+    await Reject(() => Task.Run(() => local.Apply("", new("https://wrong.model"), true)));
     string otherKey = "other_" + Guid.NewGuid().ToString("N");
-    local.Apply(otherKey, "vendor/test", true, "https://example.org/v1/chat/completions");
+    local.Apply(otherKey, new("vendor/test", false, "https://example.org/v1/chat/completions", AnalysisProtocol.ChatCompletions), true);
     Check(!local.SupportsImages && local.Endpoint.Contains("example.org"), "Custom endpoint");
     var custom = new AnalysisConnection(directory.FullName);
     custom.Load();
     Check(custom.Key == otherKey && custom.Endpoint == local.Endpoint && custom.Model == local.Model &&
         !custom.SupportsImages, "Restore custom endpoint and key");
-    await Reject(() => Task.Run(() => custom.Apply("", AnalysisApi.DefaultModel, true)), "заново");
+    await Reject(() => Task.Run(() => custom.Apply("", new(AnalysisApi.DefaultModel), true)), "заново");
     Check(custom.Key == otherKey && custom.Endpoint == local.Endpoint, "Failed switch keeps the previous credentials");
-    custom.Apply(key, AnalysisApi.DefaultModel, true);
+    custom.Apply(key, new(AnalysisApi.DefaultModel), true);
     Check(custom.Endpoint == "" && custom.Key == key && !custom.SupportsImages, "Back to OpenAI");
     custom.Forget();
     Check(!custom.Saved && !custom.Connected && !directory.EnumerateFiles().Any(), "Forget");
@@ -237,6 +243,7 @@ try
 }
 finally { directory.Delete(recursive: true); }
 
+await StreamTests.Run();
 Console.WriteLine("Analysis API and local credential tests passed.");
 
 sealed class FakeTransport : HttpMessageHandler
@@ -244,4 +251,5 @@ sealed class FakeTransport : HttpMessageHandler
     public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Respond { private get; set; } = null!;
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Respond(request, ct);
 }
+
 

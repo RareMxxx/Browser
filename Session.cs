@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace L1Browser;
 
@@ -102,17 +103,45 @@ internal sealed class BrowserSession
     }
 }
 
+internal enum RefreshMode { Current, Primary }
+
 internal sealed class InnerTab
 {
     public bool StartupTab { get; set; }
+    internal static readonly int[] RefreshIntervals = [0, 15, 30, 60, 120, 300, 600, 1800];
+    public int RefreshSeconds { get; set; }
+    public RefreshMode RefreshMode { get; set; }
+    public string PrimaryUrl { get; set; } = "";
+    public bool RefreshPaused { get; set; }
+    public int RefreshRemainingMs { get; set; }
+    internal bool RefreshRunning => RefreshSeconds > 0 && !RefreshPaused;
+
+    internal void DisableRefresh()
+    {
+        RefreshSeconds = RefreshRemainingMs = 0;
+        RefreshPaused = false;
+        PrimaryUrl = "";
+        RefreshMode = RefreshMode.Current;
+    }
+
     public string Url { get; set; } = "";
     public string Title { get; set; } = "";
+    // Null means the panel's default. A moved tab keeps its original account.
+    public int? Profile { get; set; }
     public double ScrollX { get; set; }
     public double ScrollY { get; set; }
 
     internal void Normalize()
     {
         Url = Address.WebUri(Url)?.AbsoluteUri ?? "";
+        if (Profile is < 0 or > 6) Profile = null;
+        PrimaryUrl = Address.WebUri(PrimaryUrl)?.AbsoluteUri ?? "";
+        if (Url.Length == 0 || RefreshSeconds == 0 || !RefreshIntervals.Contains(RefreshSeconds) ||
+            !Enum.IsDefined(RefreshMode) || PrimaryUrl.Length == 0)
+            DisableRefresh();
+        else if (!RefreshPaused) RefreshRemainingMs = 0;
+        else if (RefreshRemainingMs < 1 || RefreshRemainingMs > RefreshSeconds * 1000)
+            RefreshRemainingMs = RefreshSeconds * 1000;
         Title = Title?.Trim() ?? "";
         if (Title.Length > 256) Title = Title[..256];
         ScrollX = Math.Clamp(ScrollX, 0, 100000000);
@@ -125,10 +154,13 @@ internal sealed class PaneOptions
     public List<InnerTab> InnerTabs { get; set; } = [];
     public int SelectedInner { get; set; }
     public string Pin { get; set; } = "";
+    public int? PinProfile { get; set; }
     public double Zoom { get; set; } = 1;
     public int Profile { get; set; }
     public bool Muted { get; set; }
     public bool? HideDetachedAddresses { get; set; }
+    // Read the old pane-wide setting once, after resolving the startup selection.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int RefreshSeconds { get; set; }
 
     internal void Normalize()
@@ -138,9 +170,9 @@ internal sealed class PaneOptions
         foreach (var tab in InnerTabs) tab.Normalize();
         SelectedInner = Math.Clamp(SelectedInner, 0, Math.Max(0, InnerTabs.Count - 1));
         Pin = Address.WebUri(Pin)?.AbsoluteUri ?? "";
+        if (Pin.Length == 0 || PinProfile is < 0 or > 6) PinProfile = null;
         if (Zoom is < .25 or > 5 || !double.IsFinite(Zoom)) Zoom = 1;
         if (Profile is < 0 or > 6) Profile = 0;
-        if (RefreshSeconds is not (15 or 30 or 60 or 120 or 300 or 600 or 1800)) RefreshSeconds = 0;
     }
 }
 
@@ -181,14 +213,27 @@ internal class LayoutPreset
         value is >= 0.01 and <= 0.99 ? value : fallback;
 }
 
+internal sealed class TabWindowState
+{
+    public int Home { get; set; }
+    public int InsertAt { get; set; }
+    public PaneOptions Options { get; set; } = new();
+}
+
 internal sealed class WorkspaceState : LayoutPreset
 {
+    public List<TabWindowState> TabWindows { get; set; } = [];
     public bool SyncScroll { get; set; }
     public string[] Urls { get; set; } = ["", "", "", "", "", ""];
     public PaneOptions[] Options { get; set; } = Enumerable.Range(0, 6).Select(_ => new PaneOptions()).ToArray();
 
     internal void Swap(int a, int b)
     {
+        foreach (var window in TabWindows)
+        {
+            if (window.Home == a) window.Home = b;
+            else if (window.Home == b) window.Home = a;
+        }
         (Urls[a], Urls[b]) = (Urls[b], Urls[a]);
         (Options[a], Options[b]) = (Options[b], Options[a]);
     }
@@ -203,6 +248,16 @@ internal sealed class WorkspaceState : LayoutPreset
     internal void Sanitize(bool startup = true)
     {
         NormalizeLayout();
+        TabWindows ??= [];
+        TabWindows.RemoveAll(w => w?.Options == null);
+        foreach (var window in TabWindows)
+        {
+            window.Home = Math.Clamp(window.Home, 0, 5);
+            window.InsertAt = Math.Max(0, window.InsertAt);
+            window.Options.Normalize();
+            ApplyPin(window.Options, startup);
+        }
+        TabWindows.RemoveAll(w => w.Options.InnerTabs.Count == 0);
         var saved = Urls ?? [];
         var options = Options ?? [];
         Urls = new string[6];
@@ -213,34 +268,47 @@ internal sealed class WorkspaceState : LayoutPreset
             pane.Normalize();
             var address = Address.WebUri(saved.ElementAtOrDefault(i))?.AbsoluteUri ?? "";
             if (pane.InnerTabs.Count == 0) pane.InnerTabs.Add(new InnerTab { Url = address });
-            // A redirect changes Url. Remember which tab owns a pin across restarts.
-            int pinned = pane.InnerTabs.FindIndex(t => t.StartupTab);
-            if (pinned < 0 && pane.Pin.Length != 0)
-                pinned = pane.InnerTabs.FindIndex(t => t.Url == pane.Pin);
-            if (pinned < 0 && pane.InnerTabs.Count == 1) pinned = 0;
-            foreach (var t in pane.InnerTabs) t.StartupTab = false;
-            if (pane.Pin.Length != 0)
+            ApplyPin(pane, startup);
+            var selected = pane.InnerTabs[pane.SelectedInner];
+            if (selected.RefreshSeconds == 0 && selected.Url.Length > 0 &&
+                pane.RefreshSeconds > 0 && InnerTab.RefreshIntervals.Contains(pane.RefreshSeconds))
             {
-                if (startup && pinned < 0)
-                {
-                    pane.InnerTabs.Insert(0, new InnerTab { Url = pane.Pin });
-                    pinned = 0;
-                }
-                if (pinned >= 0) pane.InnerTabs[pinned].StartupTab = true;
-                if (startup)
-                {
-                    pane.SelectedInner = pinned;
-                    var target = pane.InnerTabs[pinned];
-                    if (target.Url != pane.Pin)
-                    {
-                        target.Url = pane.Pin;
-                        target.ScrollX = target.ScrollY = 0;
-                        target.Title = "";
-                    }
-                }
+                selected.RefreshSeconds = pane.RefreshSeconds;
+                selected.PrimaryUrl = selected.Url;
             }
-            Urls[i] = pane.InnerTabs[pane.SelectedInner].Url;
+            pane.RefreshSeconds = 0;
+            Urls[i] = selected.Url;
         }
+    }
+
+    private static void ApplyPin(PaneOptions pane, bool startup)
+    {
+        // A redirect changes Url. Keep the startup tab and its independent refresh settings.
+        bool RightProfile(InnerTab t) => (t.Profile ?? pane.Profile) == (pane.PinProfile ?? pane.Profile);
+        int pinned = pane.InnerTabs.FindIndex(t => t.StartupTab && RightProfile(t));
+        foreach (var t in pane.InnerTabs) t.StartupTab = false;
+        if (pane.Pin.Length == 0) return;
+        if (pinned < 0) pinned = pane.InnerTabs.FindIndex(t => t.Url == pane.Pin && RightProfile(t));
+        if (!startup)
+        {
+            if (pinned >= 0) pane.InnerTabs[pinned].StartupTab = true;
+            return;
+        }
+        if (pinned < 0)
+        {
+            if (pane.InnerTabs is not [var single] || !RightProfile(single))
+                pane.InnerTabs.Insert(0, new InnerTab { Url = pane.Pin, Profile = pane.PinProfile });
+            pinned = 0;
+        }
+        var target = pane.InnerTabs[pinned];
+        target.StartupTab = true;
+        if (target.Url != pane.Pin)
+        {
+            target.Url = pane.Pin;
+            target.Title = "";
+            target.ScrollX = target.ScrollY = 0;
+        }
+        pane.SelectedInner = pinned;
     }
 }
 

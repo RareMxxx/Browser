@@ -17,15 +17,25 @@ internal partial class SettingsWindow : Window
     private Hotkey? _editing;
     private bool _ready;
 
-    internal SettingsWindow(BrowserSession session, Action apply, Func<BrowserSession, bool> restore)
+    private readonly UpdateSession _updates;
+    private readonly Func<bool> _save;
+
+    internal SettingsWindow(BrowserSession session, Action apply, Func<BrowserSession, bool> restore,
+        Func<bool> save, UpdateSession updates, bool showUpdates = false)
     {
         _session = session;
         _apply = apply;
         _restore = restore;
+        _save = save;
+        _updates = updates;
         InitializeComponent();
-        Version.Text = $"L1 Browser {ReleaseUpdater.VersionText}" + (App.Portable ? " · Portable" : App.Installed ? " · MSI" : "");
-        ShowSection(0);
+        Version.Text = $"L1 Browser {ReleaseUpdater.VersionText}";
+        Edition.Text = App.Portable ? "Portable" : App.Installed ? "MSI" : "EXE";
+        ShowSection(showUpdates ? Pages.Children.IndexOf(UpdatesPage) : 0);
         Reload();
+        _updates.Changed += RefreshUpdates;
+        Closing += (_, e) => { if (_updates.CommitInProgress) e.Cancel = true; };
+        Closed += (_, _) => { _updates.Changed -= RefreshUpdates; Token.Clear(); };
     }
 
     private void Reload()
@@ -38,9 +48,10 @@ internal partial class SettingsWindow : Window
         Ads.IsChecked = _session.BlockAds;
         Divider.Value = _session.DividerSize;
         ThicknessLabel.Text = $"{_session.DividerSize} px";
-        Updates.IsEnabled = ReleaseUpdater.HasToken;
-        Updates.IsChecked = _session.AutoUpdate && Updates.IsEnabled;
-        TokenState.Text = Updates.IsEnabled ? "Токен сохранён" : "Токен не задан";
+        Updates.IsChecked = _session.AutoUpdate;
+        DeleteToken.IsEnabled = ReleaseUpdater.HasToken;
+        TokenState.Text = DeleteToken.IsEnabled ? "Токен GitHub сохранён" : "Токен GitHub · необязательно";
+        RefreshUpdates();
         DrawKeys();
         _ready = true;
     }
@@ -186,10 +197,9 @@ internal partial class SettingsWindow : Window
         {
             ReleaseUpdater.SaveToken(value);
             Token.Clear();
-            if (!ReleaseUpdater.HasToken) _session.AutoUpdate = false;
+            _updates.CredentialsChanged();
             Reload();
-            _apply();
-            Status.Text = Updates.IsEnabled ? "Токен сохранён." : "Токен удалён.";
+            Status.Text = ReleaseUpdater.HasToken ? "Токен сохранён." : "Токен удалён.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException)
         {
@@ -199,9 +209,56 @@ internal partial class SettingsWindow : Window
 
     private async void CheckUpdates(object sender, RoutedEventArgs e)
     {
-        Check.IsEnabled = false;
-        Status.Text = "Проверяю релизы GitHub…";
-        try { Status.Text = await ReleaseUpdater.CheckAsync(this, automatic: false); }
-        finally { Check.IsEnabled = true; }
+        Status.Text = "";
+        await _updates.CheckAsync();
+    }
+
+    private void RefreshUpdates()
+    {
+        static Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
+        var release = _updates.Release;
+        LatestVersion.Text = release?.Version.ToString() ?? "—";
+        Published.Text = release?.Published.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—";
+        LastCheck.Text = _updates.LastCheck?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "Не выполнялась";
+        NotesPanel.Visibility = Show(release != null);
+        ReleaseNotes.Text = string.IsNullOrWhiteSpace(release?.Notes) ? "Описание релиза отсутствует." : release.Notes;
+        UpdateMessage.Text = _updates.Message;
+        UpdateMessage.Foreground = _updates.Failed ? Brushes.LightSalmon : (Brush)FindResource("Mint");
+        IsEnabled = !_updates.CommitInProgress;
+        Credentials.IsEnabled = !_updates.Busy && !_updates.Ready && !_updates.Applied;
+        Check.Visibility = Show(!_updates.Ready && !_updates.Applied && !_updates.Busy);
+        Install.Visibility = Show(!_updates.Busy && !_updates.Applied);
+        Install.IsEnabled = _updates.Available;
+        Install.Content = _updates.Ready ? "Установить" : "Скачать и установить";
+        Cancel.Visibility = Show(_updates.CanCancel);
+        Rollback.Visibility = Show(_updates.CanRestore);
+        DownloadProgress.Visibility = Show(_updates.Phase == UpdatePhase.Downloading);
+        if (_updates.Phase == UpdatePhase.Downloading && release != null)
+        {
+            double percent = 100d * _updates.Received / release.Package.Size;
+            Progress.Value = percent;
+            ProgressText.Text = $"{percent:F0}%  ·  {_updates.Received / 1048576d:F1} из {release.Package.Size / 1048576d:F1} МБ";
+        }
+    }
+
+    private void CancelUpdate(object sender, RoutedEventArgs e) => _updates.Cancel();
+    private async void RollbackUpdate(object sender, RoutedEventArgs e) => await _updates.RestoreAsync();
+
+    private async void InstallUpdate(object sender, RoutedEventArgs e)
+    {
+        Status.Text = "";
+        if (!_updates.Ready) await _updates.DownloadAsync();
+        if (!_updates.Ready || !IsActive || !UpdatesPage.IsVisible || _updates.Release is not { } release) return;
+        bool msi = release.Kind == PackageKind.Msi;
+        string question = msi
+            ? "Сохранить сеанс, запустить Windows Installer и закрыть браузер? Сохраните данные в открытых формах."
+            : "Заменить файл программы и сохранить резервную копию? Новая версия заработает после перезапуска.";
+        if (MessageBox.Show(this, $"L1 Browser {release.Version}\n\n{question}", "Обновление L1 Browser",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (await _updates.InstallAsync(_save, start =>
+            {
+                using var process = System.Diagnostics.Process.Start(start) ?? throw new System.ComponentModel.Win32Exception();
+            }) && msi)
+            Application.Current.MainWindow?.Close();
     }
 }

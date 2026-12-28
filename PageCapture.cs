@@ -15,8 +15,8 @@ internal static class PageCapture
     private const int MaxPixels = 16_000_000;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(12);
 
-    internal static Task<(string Text, bool Truncated)> TextAsync(CoreWebView2 core, CancellationToken ct) =>
-        CaptureAsync(core, ct, "Не удалось прочитать текст страницы.", token => ReadTextAsync(core, token));
+    internal static Task<(string Text, bool Truncated)> TextAsync(CoreWebView2 core, CancellationToken ct, bool selection = false) =>
+        CaptureAsync(core, ct, "Не удалось прочитать текст страницы.", token => ReadTextAsync(core, token, selection));
 
     internal static Task<BitmapSource> ImageAsync(CoreWebView2 core, CancellationToken ct) =>
         CaptureAsync(core, ct, "Не удалось сделать снимок страницы.", token => ReadImageAsync(core, token));
@@ -71,7 +71,7 @@ internal static class PageCapture
         }
     }
 
-    private static async Task<(string, bool)> ReadTextAsync(CoreWebView2 core, CancellationToken ct)
+    private static async Task<(string, bool)> ReadTextAsync(CoreWebView2 core, CancellationToken ct, bool selection)
     {
         // Use the main frame in an isolated JS world so site scripts cannot replace our DOM methods.
         using var tree = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getFrameTree", "{}"));
@@ -82,10 +82,53 @@ internal static class PageCapture
         ct.ThrowIfCancellationRequested();
         int contextId = world.RootElement.GetProperty("executionContextId").GetInt32();
         using var response = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Runtime.evaluate",
-            JsonSerializer.Serialize(new { contextId, expression = ReadText, returnByValue = true, timeout = 6000 })));
+            JsonSerializer.Serialize(new { contextId, expression = selection ? ReadSelection : ReadText,
+                returnByValue = true, timeout = 6000 })));
         var value = response.RootElement.GetProperty("result").GetProperty("value");
+        if (value.TryGetProperty("blocked", out _))
+            throw new InvalidDataException("Выделение пересекает поле ввода или скрытую часть страницы. Выберите только обычный текст.");
         return (value.GetProperty("text").GetString() ?? "", value.GetProperty("truncated").GetBoolean());
     }
+
+    private static readonly string ReadSelection = $$"""
+        (() => {
+          const selection = document.getSelection();
+          const empty = { text: '', truncated: false };
+          if (!selection || selection.isCollapsed || !selection.rangeCount ||
+              document.activeElement?.matches('input,textarea,select') ||
+              document.activeElement?.isContentEditable) return empty;
+          if (selection.rangeCount !== 1) return { blocked: true };
+          const range = selection.getRangeAt(0);
+          const restricted = 'input,textarea,select,option,datalist,output,iframe,object,embed,' +
+            '[hidden],[inert],[aria-hidden="true" i],[role~="textbox" i],[role~="searchbox" i],' +
+            '[role~="combobox" i],[role~="spinbutton" i],[role~="listbox" i],details:not([open])';
+          function unsafe(el) {
+            if (el.isContentEditable || el.matches(restricted)) return true;
+            const s = getComputedStyle(el);
+            return s.display === 'none' || s.visibility !== 'visible' || s.contentVisibility === 'hidden' ||
+              Number(s.opacity) === 0 || s.webkitTextSecurity !== 'none' ||
+              s.clip === 'rect(0px, 0px, 0px, 0px)' || /^inset\((50|100)%\)$/.test(s.clipPath) ||
+              s.fontSize === '0px' || /^rgba\(.*,\s*0\)$/.test(s.webkitTextFillColor);
+          }
+          // Both ends can be plain text while a private editor lies between them.
+          const common = range.commonAncestorContainer;
+          const root = common.nodeType === Node.ELEMENT_NODE ? common : common.parentElement;
+          if (!root || root.getRootNode() !== document) return { blocked: true };
+          for (let el = root; el; el = el.parentElement)
+            if (unsafe(el)) return { blocked: true };
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
+            acceptNode(el) {
+              return range.intersectsNode(el) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+            }
+          });
+          let visited = 0;
+          for (let el = walker.nextNode(); el; el = walker.nextNode())
+            if (++visited > 120000 || unsafe(el)) return { blocked: true };
+          const value = selection.toString().trim();
+          return { text: value.slice(0, {{MaxText}}).replace(/[\uD800-\uDBFF]$/, '').toWellFormed(),
+                   truncated: value.length > {{MaxText}} };
+        })()
+        """;
 
     private static readonly string ReadText = $$"""
         (() => {

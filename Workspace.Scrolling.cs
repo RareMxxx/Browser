@@ -22,7 +22,7 @@ public partial class Workspace
     {
         InvalidateScroll();
         _scroll.IsEnabled = !_disposed && _state.SyncScroll &&
-            (_floating.Count > 1 || (IsVisible && _state.Count > 1 && (!IsExpanded || _floating.Count > 0)));
+            (_floating.Count > 1 || (IsVisible && (_floating.Count > 0 || (_state.Count > 1 && !IsExpanded))));
     }
 
     private void InvalidateScroll()
@@ -72,7 +72,7 @@ public partial class Workspace
         _readingScroll = true;
         try
         {
-            var pages = _panes.Where(p => p.IsVisible && p.Core != null &&
+            var pages = Panes.Where(p => p.IsVisible && p.Core != null &&
                 Window.GetWindow(p) is { WindowState: not WindowState.Minimized }).ToArray();
             if (pages.Length < 2 || ScrollSource(pages) is not { Core: { } source } leader) return;
             int generation = _scrollGeneration;

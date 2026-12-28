@@ -1,33 +1,39 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Windows;
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("UpdateTests")]
 
 namespace L1Browser;
+
+internal enum PackageKind { Exe, Portable, Msi }
+
+internal sealed record ReleaseAsset(long Id, long Size, byte[] Hash);
+
+internal sealed record BrowserRelease(Version Version, DateTimeOffset Published, string Notes,
+    PackageKind Kind, ReleaseAsset Package, ReleaseAsset Executable, bool Authenticated);
 
 internal static class ReleaseUpdater
 {
     private const string Api = "https://api.github.com/repos/RareMxxx/Browser/releases/";
-    private const long MaxSize = 512L * 1024 * 1024;
-    private static readonly string TokenPath = Path.Combine(App.DataFolder, "github-token.dpapi");
-    private static readonly HttpClient Client = new(new HttpClientHandler
+    internal const long MaxSize = 512L * 1024 * 1024;
+    internal const string ExeName = "L1Browser.exe";
+    internal const string MsiName = "L1Browser-x64.msi";
+    internal const string PortableName = "L1Browser-portable-x64.zip";
+    private static string TokenPath => Path.Combine(App.DataFolder, "github-token.dpapi");
+    internal static readonly HttpClient Client = new(new HttpClientHandler
     {
         AllowAutoRedirect = false,
         UseCookies = false
     }) { MaxResponseContentBufferSize = 2 * 1024 * 1024 };
 
-    internal static string VersionText { get; } = Assembly.GetEntryAssembly()!.GetName().Version!.ToString(3);
+    internal static string VersionText { get; } = typeof(App).Assembly.GetName().Version!.ToString(3);
+    internal static PackageKind Kind => App.Portable ? PackageKind.Portable : App.Installed ? PackageKind.Msi : PackageKind.Exe;
     internal static bool HasToken => File.Exists(TokenPath);
-    private static bool _checking;
-    private static string? _pending;
 
     internal static void SaveToken(string value)
     {
@@ -40,7 +46,7 @@ internal static class ReleaseUpdater
         try
         {
             var data = ProtectedData.Protect(raw, null, DataProtectionScope.CurrentUser);
-            File.WriteAllBytes(temporary, data);
+            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write)) file.Write(data);
             File.Move(temporary, TokenPath, overwrite: true);
         }
         finally
@@ -69,165 +75,120 @@ internal static class ReleaseUpdater
         finally { CryptographicOperations.ZeroMemory(raw); }
     }
 
-    internal static async Task<string> CheckAsync(Window owner, bool automatic)
-    {
-        if (_pending != null) return _pending;
-        if (_checking) return "Проверка уже выполняется.";
-        if (!HasToken) return "Для закрытого репозитория укажите токен GitHub с правом чтения содержимого.";
-        if (!owner.IsVisible) return "Проверка отменена.";
-        _checking = true;
-        using var cancel = new CancellationTokenSource();
-        void Closed(object? sender, EventArgs e) => cancel.Cancel();
-        owner.Closed += Closed;
-        string? staged = null;
-        try
-        {
-            string token = ReadToken();
-            bool msi = App.Installed;
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
-            var update = await LatestAsync(Client, token, msi, timeout.Token);
-            if (update == null) return $"Установлена актуальная версия {VersionText}.";
-            if (!owner.IsVisible || cancel.IsCancellationRequested) return "Проверка отменена.";
-            string question = msi
-                ? "Скачать обновление, запустить установщик и закрыть браузер? Сохраните данные в открытых формах."
-                : "Скачать обновление и заменить файл программы? Новая версия заработает после перезапуска.";
-            if (MessageBox.Show(owner, $"Доступен L1 Browser {update.Version}.\n\n{question}",
-                automatic ? "Новая версия L1 Browser" : "Обновление L1 Browser", MessageBoxButton.YesNo,
-                MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
-                return $"Доступна версия {update.Version}. Обновление отложено.";
-
-            var current = Environment.ProcessPath!;
-            if (!msi && !Path.GetFileName(current).Equals("L1Browser.exe", StringComparison.OrdinalIgnoreCase))
-                return "Для обновления запустите L1Browser.exe.";
-            var folder = msi ? Path.Combine(App.DataFolder, "Updates") : Path.GetDirectoryName(current)!;
-            Directory.CreateDirectory(folder);
-            string path = Path.Combine(folder, $"L1Browser-{update.Version}-{Guid.NewGuid():N}" + (msi ? ".msi" : ".tmp"));
-            cancel.CancelAfter(TimeSpan.FromMinutes(8));
-            await using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
-            {
-                staged = path;
-                await DownloadAsync(Client, token, update, file, cancel.Token);
-            }
-            if (cancel.IsCancellationRequested || !owner.IsVisible) return "Обновление отменено.";
-            if (msi)
-            {
-                var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"))
-                {
-                    UseShellExecute = false,
-                    ArgumentList = { "/i", path }
-                };
-                using var installer = Process.Start(start) ?? throw new Win32Exception();
-                staged = null;
-                Application.Current.MainWindow?.Close();
-                return "Установщик запущен.";
-            }
-            var info = FileVersionInfo.GetVersionInfo(path);
-            if (new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart) != update.Version)
-                throw new InvalidDataException();
-            ReplaceExecutable(current, path);
-            staged = null;
-            _pending = $"Версия {update.Version} готова. Перезапустите браузер.";
-            if (automatic && owner.IsVisible) MessageBox.Show(owner, _pending, "L1 Browser");
-            return _pending;
-        }
-        catch (OperationCanceledException)
-        {
-            return owner.IsVisible ? "Время ожидания обновления истекло." : "Обновление отменено.";
-        }
-        catch (HttpRequestException ex)
-        {
-            return ex.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "GitHub отклонил запрос. Проверьте токен и права на репозиторий.",
-                HttpStatusCode.NotFound => "Релиз не найден или нет доступа к репозиторию.",
-                _ => "Не удалось загрузить обновление с GitHub."
-            };
-        }
-        catch (CryptographicException) { return "Не удалось прочитать токен. Сохраните его заново в этом профиле Windows."; }
-        catch (Exception ex) when (ex is InvalidDataException or JsonException or KeyNotFoundException or FormatException)
-        {
-            return "Проверка релиза не пройдена. Обновление отклонено.";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or
-                                   InvalidOperationException or ArgumentException or NotSupportedException or COMException)
-        {
-            return "Не удалось обновить приложение. Проверьте права на папку и свободное место.";
-        }
-        finally
-        {
-            owner.Closed -= Closed;
-            _checking = false;
-            if (staged != null) Cleanup(staged);
-        }
-    }
-
-    private static HttpRequestMessage Request(string path, string token, string accept)
+    private static HttpRequestMessage Request(string path, bool authenticated, string accept)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, Api + path);
         request.Headers.UserAgent.ParseAdd("L1Browser/" + VersionText);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (authenticated) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ReadToken());
         request.Headers.Accept.Add(new(accept));
         return request;
     }
 
-    internal sealed record Asset(Version Version, long Id, long Size, byte[] Hash);
-
-    internal static async Task<Asset?> LatestAsync(HttpClient client, string token, bool msi, CancellationToken ct)
+    internal static async Task<BrowserRelease> LatestAsync(HttpClient client, PackageKind kind, CancellationToken ct)
     {
-        using var request = Request("latest", token, "application/vnd.github+json");
+        // A public release must still work with an expired or unreadable token from an older profile.
+        using var request = Request("latest", false, "application/vnd.github+json");
         using var response = await client.SendAsync(request, ct).ConfigureAwait(false);
+        if (response.StatusCode is (HttpStatusCode.NotFound or HttpStatusCode.Unauthorized or
+            HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests) && HasToken)
+        {
+            using var retry = Request("latest", true, "application/vnd.github+json");
+            using var result = await client.SendAsync(retry, ct).ConfigureAwait(false);
+            return await ParseAsync(result, kind, true, ct).ConfigureAwait(false);
+        }
+        return await ParseAsync(response, kind, false, ct).ConfigureAwait(false);
+    }
+
+    private static void RequireSuccess(HttpResponseMessage response)
+    {
+        if (response.StatusCode == HttpStatusCode.Forbidden &&
+            (response.Headers.RetryAfter != null ||
+             response.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining) && remaining.Contains("0")))
+            throw new HttpRequestException(null, null, HttpStatusCode.TooManyRequests);
         response.EnsureSuccessStatusCode();
+        if (response.StatusCode != HttpStatusCode.OK) throw new InvalidDataException();
+    }
+
+    private static async Task<BrowserRelease> ParseAsync(HttpResponseMessage response, PackageKind kind,
+        bool authenticated, CancellationToken ct)
+    {
+        RequireSuccess(response);
         using var data = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false));
         var release = data.RootElement;
         if (release.GetProperty("draft").GetBoolean() || release.GetProperty("prerelease").GetBoolean())
-            return null;
+            throw new InvalidDataException();
         string tag = release.GetProperty("tag_name").GetString() ?? "";
         if (tag.StartsWith('v')) tag = tag[1..];
         if (!Version.TryParse(tag, out var version) || version.Build < 0 || version.Revision >= 0 ||
-            tag != version.ToString(3) || version <= Version.Parse(VersionText)) return null;
-        string name = msi ? "L1Browser-x64.msi" : "L1Browser.exe";
-        foreach (var asset in release.GetProperty("assets").EnumerateArray())
+            tag != version.ToString(3)) throw new InvalidDataException();
+
+        var published = release.GetProperty("published_at").GetDateTimeOffset();
+        string notes = release.GetProperty("body").GetString()?.Trim() ?? "";
+        if (notes.Length > 128 * 1024) throw new InvalidDataException();
+        var assets = release.GetProperty("assets");
+        ReleaseAsset Find(string name)
         {
-            if (asset.GetProperty("name").GetString() != name || asset.GetProperty("state").GetString() != "uploaded") continue;
-            long id = asset.GetProperty("id").GetInt64();
-            long size = asset.GetProperty("size").GetInt64();
-            string digest = asset.GetProperty("digest").GetString() ?? "";
-            if (id <= 0 || size is <= 0 or > MaxSize || digest.Length != 71 || !digest.StartsWith("sha256:", StringComparison.Ordinal))
-                throw new InvalidDataException();
-            return new Asset(version, id, size, Convert.FromHexString(digest.AsSpan(7)));
+            ReleaseAsset? found = null;
+            foreach (var asset in assets.EnumerateArray())
+            {
+                if (asset.GetProperty("name").GetString() != name) continue;
+                if (found != null || asset.GetProperty("state").GetString() != "uploaded") throw new InvalidDataException();
+                long id = asset.GetProperty("id").GetInt64();
+                long size = asset.GetProperty("size").GetInt64();
+                string digest = asset.GetProperty("digest").GetString() ?? "";
+                if (id <= 0 || size is <= 0 or > MaxSize || digest.Length != 71 ||
+                    !digest.StartsWith("sha256:", StringComparison.Ordinal)) throw new InvalidDataException();
+                found = new(id, size, Convert.FromHexString(digest.AsSpan(7)));
+            }
+            return found ?? throw new InvalidDataException();
         }
-        throw new InvalidDataException();
+        var package = Find(kind switch { PackageKind.Portable => PortableName, PackageKind.Msi => MsiName, _ => ExeName });
+        return new(version, published, notes, kind, package, kind == PackageKind.Portable ? Find(ExeName) : package, authenticated);
     }
 
-    internal static async Task DownloadAsync(HttpClient client, string token, Asset asset, Stream output, CancellationToken ct)
+    internal static async Task DownloadAsync(HttpClient client, BrowserRelease release, Stream output,
+        IProgress<long>? progress, CancellationToken ct)
     {
-        // Never follow a caller-supplied asset URL. Authenticate only the fixed GitHub API request.
-        using var request = Request($"assets/{asset.Id}", token, "application/octet-stream");
+        var asset = release.Package;
+        using var request = Request($"assets/{asset.Id}", release.Authenticated, "application/octet-stream");
         using var first = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (!release.Authenticated && HasToken && first.StatusCode is (HttpStatusCode.Forbidden or
+            HttpStatusCode.TooManyRequests or HttpStatusCode.Unauthorized or HttpStatusCode.NotFound))
+        {
+            // A rate limit may be reached after the public metadata request succeeded.
+            await DownloadAsync(client, release with { Authenticated = true }, output, progress, ct).ConfigureAwait(false);
+            return;
+        }
         if (first.StatusCode == HttpStatusCode.Found)
         {
+            // No authentication headers or cookies on the CDN request.
             var url = first.Headers.Location;
             if (url is not { IsAbsoluteUri: true } || url.Scheme != Uri.UriSchemeHttps || !url.IsDefaultPort ||
                 url.UserInfo.Length != 0 || url.Host is not ("release-assets.githubusercontent.com" or
                     "objects.githubusercontent.com" or "github-releases.githubusercontent.com"))
                 throw new InvalidDataException();
             using var redirected = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            await CopyVerified(redirected, asset, output, ct).ConfigureAwait(false);
+            await CopyVerified(redirected, asset, output, progress, ct).ConfigureAwait(false);
         }
-        else await CopyVerified(first, asset, output, ct).ConfigureAwait(false);
+        else await CopyVerified(first, asset, output, progress, ct).ConfigureAwait(false);
     }
 
-    private static async Task CopyVerified(HttpResponseMessage response, Asset asset, Stream output, CancellationToken ct)
+    private static async Task CopyVerified(HttpResponseMessage response, ReleaseAsset asset, Stream output,
+        IProgress<long>? progress, CancellationToken ct)
     {
-        response.EnsureSuccessStatusCode();
-        if (response.StatusCode != HttpStatusCode.OK ||
-            response.Content.Headers.ContentLength is long length && length != asset.Size)
+        RequireSuccess(response);
+        if (response.Content.Headers.ContentLength is long length && length != asset.Size)
             throw new InvalidDataException();
         await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await CopyVerifiedAsync(input, asset, output, progress, ct).ConfigureAwait(false);
+    }
+
+    internal static async Task CopyVerifiedAsync(Stream input, ReleaseAsset asset, Stream output,
+        IProgress<long>? progress, CancellationToken ct)
+    {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = new byte[81920];
-        long received = 0;
+        long received = 0, lastReport = 0;
         int read;
         while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
         {
@@ -235,24 +196,17 @@ internal static class ReleaseUpdater
             if (received > asset.Size) throw new InvalidDataException();
             hash.AppendData(buffer, 0, read);
             await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+            if (received == asset.Size || Environment.TickCount64 - lastReport >= 80)
+            {
+                lastReport = Environment.TickCount64;
+                progress?.Report(received);
+            }
         }
         if (received != asset.Size || !CryptographicOperations.FixedTimeEquals(hash.GetHashAndReset(), asset.Hash))
             throw new InvalidDataException();
     }
 
-    internal static void ReplaceExecutable(string current, string verified)
-    {
-        string backup = current + "." + Guid.NewGuid().ToString("N") + ".bak";
-        File.Move(current, backup);
-        try { File.Move(verified, current); }
-        catch
-        {
-            File.Move(backup, current);
-            throw;
-        }
-    }
-
-    private static void Cleanup(string path)
+    internal static void Cleanup(string path)
     {
         try { File.Delete(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

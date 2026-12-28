@@ -12,9 +12,9 @@
                     Click="FloatAddresses" ToolTip="Показать или скрыть адресную строку"/>
             <Button Content="&#xE921;" Click="FloatMinimize" ToolTip="Свернуть" FontSize="11" Width="36"/>
             <Button Content="&#xE922;" Click="FloatMaximize" ToolTip="Развернуть или восстановить" FontSize="11" Width="36"/>
-            <Button Content="&#xE8BB;" Click="FloatReturn" ToolTip="Вернуть в сетку (Alt+F4)" FontSize="11" Width="36"/>
+            <Button x:Name="FloatClose" Content="&#xE8BB;" Click="FloatClose_Click" ToolTip="Вернуть в сетку (Alt+F4)" FontSize="11" Width="36"/>
           </StackPanel>
-          <Button Click="FloatReturn" ToolTip="Вернуть в сетку (Alt+F4)" Padding="10,0"
+          <Button x:Name="FloatReattach" Click="FloatReturn" ToolTip="Вернуть в сетку (Alt+F4)" Padding="10,0"
                   Foreground="{StaticResource Mint}" Background="#223535" WindowChrome.IsHitTestVisibleInChrome="True">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="&#xE72B;" VerticalAlignment="Center"/>

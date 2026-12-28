@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../L1Browser.csproj" />
+    <None Include="../../App.xaml" Link="App.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <Resource Include="../../Assets/L1.ico" Link="Assets/L1.ico" />
+    <Resource Include="../../Assets/Scenes.png" Link="Assets/Scenes.png" />
+  </ItemGroup>
+</Project>

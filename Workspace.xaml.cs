@@ -38,7 +38,7 @@ public partial class Workspace : UserControl, IDisposable
         {
             _sleep.Stop();
             if (_session.SleepInactive && !_disposed)
-                foreach (var pane in _panes.Where(p => !p.IsVisible)) pane.SetSleeping(true);
+                foreach (var pane in Panes.Where(p => !p.IsVisible || p.HostMinimized)) pane.SetSleeping(true);
         };
         _scroll.Tick += SyncScrollTick;
         SizeChanged += (_, e) => { if (e.WidthChanged) FitColumns(); };
@@ -48,18 +48,19 @@ public partial class Workspace : UserControl, IDisposable
             RefreshScroll();
         };
         ArrangePanes();
+        Loaded += RestoreTabWindows;
     }
 
     internal bool IsExpanded { get; private set; }
     internal BrowserPane Active => _panes[_active];
-    internal IEnumerable<BrowserPane> Panes => _panes;
+    internal IEnumerable<BrowserPane> Panes => _panes.Concat(_floating.Keys.Where(p => p.IsTabWindow));
     private int ColumnCount => _state.Count switch { 1 => 1, 6 => 3, _ => 2 };
     private int ColumnOf(int index) => _state.Count == 3 ? Math.Min(index, 1) : index % ColumnCount;
 
-    private BrowserPane CreatePane(int index)
+    private BrowserPane CreatePane(int index, TabWindowState? window = null)
     {
-        var pane = new BrowserPane(_state, index, _session, _library);
-        _slots.Add(pane, new Grid { Children = { pane } });
+        var pane = new BrowserPane(this, _state, index, _session, _library, window);
+        if (window == null) _slots.Add(pane, new Grid { Children = { pane } });
         pane.Changed += _changed;
         pane.OpenTab += _openTab;
         pane.Activated += () =>
@@ -80,7 +81,8 @@ public partial class Workspace : UserControl, IDisposable
         pane.SendToPane += SendToPane;
         pane.PageReady += InvalidateScroll;
         pane.DragRequested += () => BeginSwap(pane);
-        ApplyBars(pane);
+        if (pane.IsTabWindow) pane.ApplyDetachedAddresses();
+        else ApplyBars(pane);
         return pane;
     }
 
@@ -118,10 +120,10 @@ public partial class Workspace : UserControl, IDisposable
     {
         _sleep.Stop();
         if (_disposed) return;
-        foreach (var pane in _panes)
+        foreach (var pane in Panes)
         {
             // Parent IsVisibleChanged can run before WPF updates the descendants.
-            if (!_session.SleepInactive || pane.Detached || (IsVisible && _slots[pane].Visibility == Visibility.Visible))
+            if (!_session.SleepInactive || (!pane.HostMinimized && (pane.Detached || (IsVisible && _slots[pane].Visibility == Visibility.Visible))))
                 pane.SetSleeping(false);
             else _sleep.Start();
         }
@@ -357,6 +359,7 @@ public partial class Workspace : UserControl, IDisposable
     public void Dispose()
     {
         _disposed = true;
+        Loaded -= RestoreTabWindows;
         _sleep.Stop();
         _scroll.Stop();
         foreach (var window in _floating.Values.ToArray()) window.Close();

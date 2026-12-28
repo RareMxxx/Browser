@@ -260,7 +260,8 @@ try
     loaded = BrowserSession.Load(file);
     tab = loaded.Tabs[1];
     Check(loaded.AutoHide && !loaded.SleepInactive && !loaded.BlockAds && tab.Count == 2, "Options persisted");
-    Check(tab.Urls[5] == site && tab.Options[5] is { Zoom: 1.25, Muted: true, Profile: 2, RefreshSeconds: 15 },
+    Check(tab.Urls[5] == site && tab.Options[5] is { Zoom: 1.25, Muted: true, Profile: 2, RefreshSeconds: 0,
+        InnerTabs: [{ PrimaryUrl: site, RefreshSeconds: 15, RefreshMode: RefreshMode.Current }] },
         "Pinned address and settings restored in a hidden pane");
     tab.CopyLayout(loaded.Layouts.Single());
     Check(tab is { Count: 6, Name: "Работа", MiddleTopFraction: .7, ThirdFraction: .2, Locked: true }

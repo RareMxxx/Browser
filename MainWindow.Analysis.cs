@@ -75,7 +75,7 @@ public partial class MainWindow
     private void CloseAnalysis()
     {
         _sourceTimer.Stop();
-        Assistant.Reset();
+        Assistant.HidePanel();
         SidebarGrip.Visibility = Assistant.Visibility = Visibility.Collapsed;
         SidebarColumn.MinWidth = 0;
         SidebarColumn.Width = new GridLength(0);

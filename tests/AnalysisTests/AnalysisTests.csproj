@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../AnalysisApi.cs" Link="AnalysisApi.cs" />
+    <Compile Include="../../AnalysisStream.cs" Link="AnalysisStream.cs" />
     <Compile Include="../../AnalysisConnection.cs" Link="AnalysisConnection.cs" />
     <Compile Include="../../RegionCrop.cs" Link="RegionCrop.cs" />
   </ItemGroup>

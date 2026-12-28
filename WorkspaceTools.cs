@@ -66,16 +66,32 @@ public partial class MainWindow
 
     private string ShortcutName(string id) => Hotkey.Defaults.First(k => k.Id == id).Display(_session);
 
+    internal UpdateSession BrowserUpdates { get; init; } = UpdateSession.Shared;
+
     private async void CheckOnLaunch(object? sender, EventArgs e)
     {
         ContentRendered -= CheckOnLaunch;
-        if (_session.AutoUpdate && ReleaseUpdater.HasToken)
-            await ReleaseUpdater.CheckAsync(this, automatic: true);
+        BrowserUpdates.Changed += RefreshUpdateIndicator;
+        Closed += (_, _) => BrowserUpdates.Changed -= RefreshUpdateIndicator;
+        RefreshUpdateIndicator();
+        if (Application.Current.MainWindow != this) return;
+        var updates = BrowserUpdates;
+        Application.Current.Exit += (_, _) => updates.Dispose();
+        if (_session.AutoUpdate) await updates.CheckAsync();
     }
 
-    private void OpenSettings()
+    private void RefreshUpdateIndicator()
     {
-        var settings = new SettingsWindow(_session, ApplySettings, LoadBackup) { Owner = this };
+        UpdateIndicator.Visibility = BrowserUpdates.Available ? Visibility.Visible : Visibility.Collapsed;
+        UpdateIndicator.ToolTip = $"Обновить L1 Browser до {BrowserUpdates.Release?.Version} · Что нового";
+    }
+
+    private void UpdateIndicator_Click(object sender, RoutedEventArgs e) => ShowSettings(true);
+    private void OpenSettings() => ShowSettings(false);
+
+    private void ShowSettings(bool updates)
+    {
+        var settings = new SettingsWindow(_session, ApplySettings, LoadBackup, SaveNow, BrowserUpdates, updates) { Owner = this };
         settings.ShowDialog();
     }
 
