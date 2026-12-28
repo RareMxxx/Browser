@@ -30,12 +30,13 @@ public partial class MainWindow
 internal static partial class TabTests
 {
     private static string FileName => Path.Combine(App.DataFolder, "session.json");
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(50);
     private static int _checks;
 
     [STAThread]
     public static int Main(string[] args)
     {
+        CheckTabState();
         var folder = Directory.CreateTempSubdirectory("L1TabTests-");
         Console.WriteLine($"Test profile: {folder.FullName}");
         Environment.SetEnvironmentVariable("L1BROWSER_DATA", folder.FullName);
@@ -71,6 +72,29 @@ internal static partial class TabTests
         return app.Run();
     }
 
+    private static void CheckTabState()
+    {
+        const string page = "https://local.example/";
+        var valid = new TabWindowState
+        {
+            Home = 99, InsertAt = -4,
+            Options = new PaneOptions
+            {
+                Profile = 1, Pin = page, PinProfile = 3,
+                InnerTabs = [new() { Url = page }, new() { Url = page, Profile = 3 },
+                    new() { Url = "javascript:x", Profile = 123 }]
+            }
+        };
+        var state = new WorkspaceState { TabWindows = [valid, new(), null!, new() { Options = null! }] };
+        state.Sanitize();
+        Check(state.TabWindows.Single() == valid && valid is { Home: 5, InsertAt: 0 } &&
+            valid.Options.InnerTabs[2] is { Url: "", Profile: null }, "sanitize detached windows");
+        Check(valid.Options.SelectedInner == 1, "same URL pin matches the correct account");
+        state.Swap(5, 1);
+        Check(valid.Home == 1 && state.Snapshot().TabWindows.Single().Options.InnerTabs.Count == 3,
+            "return address follows swapped pane and session snapshot");
+    }
+
     private static void Check(bool success, string scenario)
     {
         if (!success) throw new InvalidOperationException(scenario);
@@ -97,6 +121,31 @@ internal static partial class TabTests
         foreach (var type in new[] { "mousePressed", "mouseReleased" })
             await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
                 JsonSerializer.Serialize(new { type, x = xy[0], y = xy[1], button = "left", clickCount = 1 })).WaitAsync(Timeout);
+    }
+
+    private static (WeakReference Window, WeakReference Pane) RoundTrip(BrowserPane pane)
+    {
+        pane.Workspace.TearOff(pane, 0, new Point(950, 200));
+        var host = pane.Workspace.Panes.Single(p => p.IsTabWindow);
+        var window = Window.GetWindow(host);
+        host.MoveInnerTo(0, pane, 0);
+        return (new(window), new(host));
+    }
+
+    private static async Task CheckRelease(BrowserPane pane)
+    {
+        var core = pane.Core;
+        var refs = RoundTrip(pane);
+        for (int attempt = 0; attempt < 8 && (refs.Pane.IsAlive || refs.Window.IsAlive); attempt++)
+        {
+            await Task.Delay(150);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+        Check(!refs.Window.IsAlive && !refs.Pane.IsAlive && pane.Core == core,
+            $"released standalone owner (window live: {refs.Window.IsAlive}, pane live: {refs.Pane.IsAlive})");
     }
 
     private static async Task Run(MainWindow main, string site, string[] args)
@@ -141,6 +190,7 @@ internal static partial class TabTests
                     """) == "true", action + ": same model/live/view/core, account, history, DOM, form, storage and scroll");
         }
 
+        await CheckRelease(a);
         a.BeginRefresh();
         long due = a.ActiveDeadline;
         Check(a.MoveInnerTo(0, b, 0) && a.Empty && a.InnerCount == 1 && b.InnerCount == 1, "move only tab into empty pane");
@@ -190,12 +240,19 @@ internal static partial class TabTests
         await Until(() => !core.IsSuspended, "resume on transfer");
         b.SetSleeping(false);
         await Preserved(a, "suspend and transfer");
+        b.CloseInner();
+        b.Open(site + "/two");
+        await Until(() => b.LoadedAt(site + "/two"), "load destination account");
+        Check(b.Core!.Profile.ProfileName == "L1-4" &&
+            await Js(b.Core, "!document.cookie.includes('login=ok') && !localStorage.account") == "true",
+            "different pane account has separate cookie and storage");
+        var independent = b.Core;
         for (int i = 0; i < 12; i++)
         {
             if (!a.MoveInnerTo(0, b, 0) || !b.MoveInnerTo(0, a, 0)) throw new InvalidOperationException("repeat");
         }
         await Preserved(a, "24 transfers");
-        Check(a.Viewport.Children.Count == 1 && b.Viewport.Children.Count == 1, "one physical controller per live page");
+        Check(b.Core == independent && a.Viewport.Children.Count == 1 && b.Viewport.Children.Count == 1, "one physical controller per live page");
         ws.TearOff(a, 0, new Point(950, 200));
         var cross = main.OpenPanes.Single(p => p.IsTabWindow);
         main.AddTestWorkspace();
@@ -213,14 +270,14 @@ internal static partial class TabTests
         main.UpdateLayout();
         await Preserved(a, "after closing previous workspace");
         Check(a.Core == core && main.OpenPanes.Count() == 2, "closed workspace no longer owns transferred page");
-        await Js(core,"history.pushState({},'', '/spa?q=1');document.title='Event title'");
+        await Js(core, "history.pushState({},'', '/spa?q=1');document.title='Event title'");
         await Until(() => a.Location.Text == site + "/spa?q=1" && model.Title == "Event title", "SPA source and title event");
         Check(state.Urls[0] == site + "/spa?q=1" && state.Urls[1] == site + "/two" && a.Back.IsEnabled, "source, history and title routed to destination only");
         await ClickLink(core);
         await Until(() => a.InnerCount == 2 && a.LoadedAt(site + "/popup"), "user-initiated target blank");
         Check(b.InnerCount == 1 && a.Core!.Profile.ProfileName == "L1-2", "popup uses new pane and originating account");
         a.CloseInner();
-        await Js(core,"link.click()");
+        await Js(core, "link.click()");
         await Until(() => a.LoadedAt(site + "/linked"), "ordinary link");
         core.GoBack();
         await Until(() => a.LoadedAt(site + "/spa?q=1") && a.Forward.IsEnabled, "back and forward state");

@@ -1,6 +1,6 @@
-# L1 Browser 1.3.1
+# L1 Browser 1.4.0
 
-[Русский](#работа-в-браузере) · [English](#using-l1-browser) · [Клавиши / Shortcuts](#клавиши--shortcuts)
+[Русский](#работа-в-браузере) · [English](#using-l1-browser) · [Клавиши / Shortcuts](#клавиши--shortcuts) · [Изменения / Changelog](CHANGELOG.md)
 
 ## Работа в браузере
 
@@ -21,21 +21,23 @@
 - **Синхронная прокрутка** в меню сетки связывает вертикальную прокрутку документов по процентам. Вложенные области сайта прокручиваются отдельно.
 - **Перетаскивайте панели** за шесть точек слева от адреса или надпись «Страница». Двойной щелчок разворачивает панель. В меню `…` вынесите её в отдельное окно. Закройте окно для возврата в сетку.
 - **Плюс в панели**, Ctrl+щелчок и ссылки на новое окно открывают вложенную вкладку. Для выбора другой панели щёлкните ссылку правой кнопкой. Блокировка автоматических всплывающих окон может мешать входу на некоторые сайты.
-- **Булавка** закрепляет стартовый адрес. Меню панели управляет масштабом, звуком, автообновлением от 15 секунд до 30 минут и профилем. Для разных аккаунтов выберите разные профили до входа. Смена профиля перезагружает страницы.
+- **Перенос вкладки.** Потяните её за название. Перетащите на другую полосу вкладок, прямо на страницу в соседней панели или за границу окна. Подсветка показывает место вставки. На развёрнутом экране можно потянуть вкладку вниз на её же страницу. Esc отменяет перенос.
+- **Вернуть в сетку** перенесёт все вкладки из отдельного окна обратно. Крестик окна отдельных вкладок закрывает их. Крестик отделённой целой панели возвращает панель в сетку. При переносе живой вкладки сохраняются профиль и открытая страница. Звук и масштаб задаёт принимающая панель.
+- **Скрыть URL** и **Показать URL** управляют адресными строками. В узком окне и при автоскрытии ищите **URL**. Вкладки остаются видимыми. В отдельном окне есть собственный переключатель. Клавиши — `Ctrl+Shift+L`.
+- **Булавка** закрепляет стартовый адрес. Для разных аккаунтов задайте профили в меню панели до входа. Смена профиля перезагружает связанные с ним страницы.
+- В меню панели откройте **Автообновление…** и задайте интервал от 15 секунд до 30 минут. **Первичный адрес** возвращает вкладку на сохранённый URL. Его можно отредактировать или нажать **Взять текущий адрес**. **Текущий адрес** учитывает переходы, редиректы и смену URL внутри сайта. Таймер открывает страницу через GET и не повторяет отправку формы. Под страницей видны режим, отсчёт и пауза. У каждой вкладки свой таймер, в том числе в фоне.
 - **Снимок всей страницы** сохраняет PNG. Длинные страницы могут уменьшаться. **Перевести на русский** передаёт URL публичной страницы в Google Translate после подтверждения.
 
-### Анализ с ИИ
+### ИИ-ассистент
 
-1. Нажмите **ИИ** или `Ctrl+Alt+I` и откройте настройки шестерёнкой. Нажмите **OpenAI** или **DeepSeek**, чтобы подставить параметры сервиса. Введите свой ключ API и нажмите **Применить**. Запросы могут быть платными.
-2. Выберите панель в списке. **Страница** извлечёт до 50 000 знаков текста основного документа, в том числе ниже экрана. Лишнее можно стереть. Поля ввода, встроенные фреймы и Shadow DOM пропускаются.
-3. Для графика, скана или таблицы нажмите **Область** или `Ctrl+Alt+S`. Обведите фрагмент на снимке видимой части страницы и нажмите Enter. Рамку можно нарисовать заново. Esc отменяет выбор. Для этого режима нужна модель с поддержкой изображений.
-4. Проверьте материал, введите вопрос и нажмите **Отправить**. Ответ появится в панели.
+1. Откройте **ИИ** (`Ctrl+Alt+I`) и нажмите шестерёнку. Выберите OpenAI, DeepSeek или свой сервис. Укажите модель, формат API и личный ключ. Кнопка проверки отправит короткий тестовый запрос. Провайдер может списать плату.
+2. У OpenAI доступны Responses и Chat Completions. Для совместимого сервиса укажите полный HTTPS-адрес с окончанием `/responses` или `/chat/completions`. При смене адреса ключ вводится заново. Лимит ответа, режим рассуждения и параметры генерации зависят от модели.
+3. Для обычного чата напишите вопрос и нажмите **Отправить**. Для анализа выберите панель, затем **Страница** (до 50 000 знаков основного документа), **Выделение** (выделенный текст основного документа) или **Область** (`Ctrl+Alt+S`). Для снимков включите **Модель поддерживает изображения**. Обведите фрагмент, нажмите Enter и проверьте предпросмотр. Esc отменяет выделение.
+4. Ответ появляется по мере генерации. Поток можно остановить, вопрос повторить, ответ и фрагменты кода скопировать. Переключайтесь между диалогами через список. Плюс создаёт новый диалог, корзина удаляет текущий. Автопрокрутку можно отключить.
 
-По умолчанию доступен только текст. Чтобы включить **Область**, отметьте **Модель поддерживает изображения** и нажмите **Применить**. При смене модели или адреса отметка сбрасывается.
+Провайдер получает вопрос, выбранное вложение и контекст диалога, включая прошлые вложения. Проверьте снимок на личные данные. Для отдельной темы создайте новый диалог. Контекст ограничен последними 24 успешными парами, объёмом текста и снимков. Материал страницы передаётся как недоверенные данные. Ассистент не может нажимать кнопки или управлять сайтами.
 
-Для OpenAI оставьте адрес пустым. Кнопка [DeepSeek](https://api-docs.deepseek.com/guides/vision/) подставляет `https://api.deepseek.com/chat/completions` и `deepseek-flash`. Для другого совместимого сервиса укажите полный HTTPS-адрес с окончанием `/chat/completions` и название модели. При смене адреса введите ключ заново. После смены провайдера браузер очистит предыдущий вопрос и материал.
-
-Провайдер получит вопрос и один выбранный материал — текст из предпросмотра либо вырезанный фрагмент. Проверьте, нет ли личных данных, в том числе видимых полей на снимке. Каждое обращение независимо. ИИ не нажимает кнопки и не управляет сайтами. Закрытие панели очищает материал и ответ. Ключ действует до выхода из браузера, если не включено сохранение с защитой Windows DPAPI. В резервную копию ключ не входит.
+По умолчанию разговоры доступны до выхода. **История на ПК** сохраняет диалоги вместе с вложениями под защитой Windows DPAPI. Сохранение API-ключа включается отдельно. Обе записи исключены из экспорта сеанса.
 
 ### Управление и данные
 
@@ -50,7 +52,13 @@
 
 В «Настройках» → «Резервная копия» можно экспортировать сеанс в JSON. Восстановление добавляет вкладки к открытым и заменяет наборы, раскладки и настройки. В копию не входят библиотека, файлы cookie, пароли и токен GitHub.
 
-В «Настройках» → «Обновления» доступна ручная проверка GitHub Releases. Проверку при запуске можно включить отдельно. Нужен токен только для `RareMxxx/Browser` с правом `Contents: Read-only`. Браузер хранит его локально под защитой Windows DPAPI. После подтверждения браузер скачивает обновление и сверяет SHA-256 с данными релиза перед установкой.
+### Обновления
+
+В **Настройки → Обновления** видны версии, дата релиза, время проверки и список изменений. Нажмите **Проверить сейчас** или включите проверку при запуске. Индикатор рядом с меню открывает этот же раздел. Публичные стабильные релизы доступны без токена. Для закрытого доступа можно отдельно сохранить токен чтения GitHub через Windows DPAPI.
+
+Браузер сверяет размер, SHA-256 и версию пакета. Для EXE и Portable до выхода доступна кнопка **Вернуть предыдущую версию**. После выхода резервный файл `.bak` остаётся рядом с EXE. Для ручного восстановления закройте браузер и замените EXE проверенной копией. MSI устанавливается через Windows Installer.
+
+**Переход с 1.3.1.** В старой версии проверка требует токен. Для первого обновления без него [скачайте релиз](https://github.com/RareMxxx/Browser/releases/latest), закройте браузер и запустите MSI либо замените EXE. В Portable сохраните `Data` и `portable.flag`.
 
 ## Using L1 Browser
 
@@ -71,21 +79,23 @@ Windows x64 and Microsoft Edge WebView2 Runtime are required. The build includes
 - **Synchronized scrolling** matches the vertical scroll percentage across visible documents. Nested scroll areas on a page remain independent.
 - Drag the dotted handle or the empty pane title to swap panes. Double-click to expand or restore. Use the pane menu `…` to detach a pane and close its window to return it to the grid.
 - Click **+** inside a pane to add a tab. Ctrl+click and links targeting a new window open inside the same pane. Right-click a link to choose a different pane. Automatic popups are blocked, which may affect sign-in.
-- **Pin** a URL to open it at startup. The pane menu controls zoom, sound, refresh intervals from 15 seconds to 30 minutes and profiles. Choose different profiles before signing into separate accounts. Switching profiles reloads the pane’s pages.
+- Drag a tab title to reorder it, move it to another pane or window, or tear it off outside the browser. The highlighted gap shows the insertion point. On a maximized screen, drag down over the same page. Press Esc to cancel.
+- **Вернуть в сетку** returns all tabs in a separate window. Closing a tab window closes its tabs. Closing a detached pane returns it to the grid. A transferred tab retains its browser profile and live page. Mute and zoom follow the destination pane.
+- Use **Скрыть URL**, **Показать URL** or the compact **URL** button to toggle the address bars without hiding tabs. Detached windows have their own switch. The shortcut is `Ctrl+Shift+L`.
+- Pin a startup URL. Choose separate profiles before signing into different accounts. Switching profiles reloads affected pages.
+- In the pane menu, open **Автообновление…** and choose an interval from 15 seconds to 30 minutes. Primary mode returns to the saved URL. Edit it or use the current URL as the new primary. Current mode follows links, redirects and SPA URL changes. Timed navigation uses GET to avoid resubmitting forms. A countdown and pause button appear under the page. Timers run independently, including in the background.
 - Save a full-page PNG from the pane menu. Very long pages may be scaled down. Translating a page to Russian sends its URL to Google Translate after confirmation.
 
-### AI analysis
+### AI assistant
 
-1. Click **ИИ** or press `Ctrl+Alt+I` and open the gear menu. Click **OpenAI** or **DeepSeek** to fill in the service settings. Enter your API key and click **Применить**. Charges may apply.
-2. Choose a pane. **Страница** collects up to 50,000 characters from the main document, including content below the fold. You can edit the preview. The extractor skips form fields, embedded frames and shadow DOM.
-3. For a chart, scan or table, choose **Область** or press `Ctrl+Alt+S`. Drag a rectangle on the viewport snapshot. Drag again to redraw, press Enter to confirm or Esc to cancel. This mode requires a model that supports images.
-4. Review the material, type a question and click **Отправить**. The answer appears in the sidebar.
+1. Open **ИИ** (`Ctrl+Alt+I`) and click the gear. Select OpenAI, DeepSeek or a compatible service. Enter your model, API format and personal key. The connection test sends a short request. Provider charges may apply.
+2. Choose Responses or Chat Completions for OpenAI. Custom HTTPS endpoints must end in `/responses` or `/chat/completions`. A new address requires a fresh key entry. Output limits, reasoning and generation settings depend on model support.
+3. Ask a question directly or attach **Страница** (up to 50,000 characters), **Выделение** (selected text from the main document) or **Область** (`Ctrl+Alt+S`). Enable image support for screenshots. Draw a rectangle, press Enter and review the crop. Esc cancels.
+4. Answers stream into the sidebar. Stop generation, retry a question, copy answers or code, or disable auto-scroll. Use the conversation list to switch chats, the plus button to start one and the trash icon to delete one.
 
-Text only by default. To enable **Область**, check **Модель поддерживает изображения** and click **Применить**. Changing the model or endpoint resets the checkbox.
+The provider receives your question, the selected attachment and recent conversation history, including previous attachments. Check for private details before sending. Start a new conversation for an unrelated topic. Context includes at most 24 completed exchanges, subject to text and image size limits. Page contents are untrusted input. The assistant has no site controls.
 
-Leave the address blank for OpenAI. The [DeepSeek](https://api-docs.deepseek.com/guides/vision/) button fills in `https://api.deepseek.com/chat/completions` and `deepseek-flash`. For another compatible service, enter a full HTTPS URL ending in `/chat/completions` and a model name. Changing endpoints requires a new key entry and clears the previous question and source.
-
-The provider receives your question and one source, either the preview text or only the cropped image. Check for private details, including visible form fields in the crop. Each request is independent. The assistant cannot click buttons or control websites. Closing the sidebar clears the source and answer. The key lasts until exit unless saved with Windows DPAPI. Backups exclude the key.
+Chats last until exit by default. **История на ПК** stores chats and attachments with Windows DPAPI. Saving the API key is a separate choice. Session exports exclude both.
 
 ### Controls and data
 
@@ -100,7 +110,13 @@ The default data folder is `%LOCALAPPDATA%\L1Browser`, or `Data` beside the port
 
 Use **Settings → Backup** to export a session as JSON. Importing adds tabs to the open ones and replaces saved sets, layouts and settings. Exports exclude the library, cookies, passwords and GitHub token.
 
-Use **Settings → Updates** to check GitHub Releases manually or enable startup checks. Provide a GitHub token limited to `RareMxxx/Browser` with `Contents: Read-only` permission. The browser stores it locally using Windows DPAPI. After confirmation, it downloads the update and verifies its SHA-256 against the GitHub release digest before installation.
+### Updates
+
+**Settings → Updates** shows installed and latest versions, release and check dates and release notes. Check manually or enable startup checks. The update indicator near the menu opens this section. Stable public releases require no token. An optional GitHub read token can be stored with Windows DPAPI for private access.
+
+The browser checks file size, SHA-256 and version. EXE and Portable users can roll back before exit. A `.bak` remains beside the executable for manual recovery with the browser closed. MSI uses Windows Installer.
+
+**Upgrading from 1.3.1.** Its built-in checker still requires a token. For the first token-free upgrade, [download the release](https://github.com/RareMxxx/Browser/releases/latest), close the browser, then run the MSI or replace the EXE. Preserve `Data` and `portable.flag` in Portable.
 
 ## Клавиши / Shortcuts
 
@@ -138,6 +154,15 @@ Windows x64 · .NET 10 SDK · Microsoft Edge WebView2 Runtime
 dotnet run --project tests/SessionTests -c Release
 dotnet run --project tests/AnalysisTests -c Release
 dotnet run --project tests/FilterTests -c Release
+dotnet run --project tests/LibraryTests -c Release
+dotnet run --project tests/AnalysisMarkdownTests -c Release
+dotnet run --project tests/AnalysisPanelTests -c Release
+dotnet run --project tests/UpdateTests -c Release
+dotnet run --project tests/UpdateTests -c Release -- --ui
+dotnet run --project tests/TabTests -c Release -- --gestures
+dotnet run --project tests/WindowTests -c Release -- --all
+dotnet run --project tests/WindowTests -c Release -- --stress
+.\tests\RefreshTests\Run.ps1
 dotnet publish L1Browser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
 ```
 

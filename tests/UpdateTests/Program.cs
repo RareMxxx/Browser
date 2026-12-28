@@ -165,18 +165,18 @@ internal static partial class Program
         using var output = new MemoryStream();
         await DownloadAsync(client, release, output, null, default);
         Check(step == 4 && output.ToArray().SequenceEqual(Payload), "Authenticated fallback, anonymous CDN");
-        int calls = 0;
+        int assetCalls = 0;
         mock.Respond = (request, _) =>
         {
-            calls++;
+            assetCalls++;
             Check(request.RequestUri!.Host == "api.github.com" &&
-                request.Headers.Authorization?.Parameter == (calls == 1 ? null : synthetic), "Asset token scope");
-            return Task.FromResult(calls == 1 ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                request.Headers.Authorization?.Parameter == (assetCalls == 1 ? null : synthetic), "Asset token scope");
+            return Task.FromResult(assetCalls == 1 ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Payload) });
         };
         output.SetLength(0);
         await DownloadAsync(client, release with { Authenticated = false }, output, null, default);
-        Check(calls == 2 && output.ToArray().SequenceEqual(Payload), "Asset limit retries once with saved token");
+        Check(assetCalls == 2 && output.ToArray().SequenceEqual(Payload), "Asset limit retries once with saved token");
         SaveToken("");
         Check(!HasToken, "Token removed");
         release = release with { Authenticated = false };

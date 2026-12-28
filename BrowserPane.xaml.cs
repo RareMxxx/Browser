@@ -416,7 +416,11 @@ public partial class BrowserPane : UserControl, IDisposable
         if (tab.View is not { } previous) return;
         tab.View = null;
         Viewport.Children.Remove(previous);
-        previous.Dispose();
+        // Let WPF detach the native child window before releasing its WebView2 controller.
+        if (Dispatcher.HasShutdownStarted || Application.Current?.MainWindow?.IsVisible != true)
+            previous.Dispose();
+        else
+            _ = Dispatcher.InvokeAsync(previous.Dispose, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     public void Dispose()

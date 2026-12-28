@@ -1,0 +1,25 @@
+# L1 Browser
+
+## 1.4.0
+
+- Добавил перенос живых вкладок между панелями и окнами, сортировку и возврат в сетку. При переносе сохраняются профиль и состояние страницы.
+- Оставил вкладки видимыми при скрытых адресах. Добавил переключатели URL в компактном режиме и в отдельных окнах.
+- Разделил таймеры вкладок. Можно выбрать первичный или текущий адрес, изменить ссылку и поставить отсчёт на паузу. Таймер больше не повторяет отправку формы.
+- Добавил фоновую проверку стабильных релизов без обязательного токена, список изменений, прогресс, отмену и проверку пакетов. Для EXE и Portable доступен откат.
+- Добавил диалоги с потоковыми ответами, Markdown, выделением текста, страницами и снимками. Тип API выбирается явно. Локальную историю можно включить отдельно.
+- Исправил сохранение сеанса при частых изменениях заголовка, восстановление закреплённых страниц после редиректа и защиту библиотеки при ошибках чтения.
+
+### English
+
+- Added live tab reordering, transfer between panes and windows, tear-off and return to the grid. Tabs keep their original profile and page state during moves.
+- Kept tabs visible when hiding URLs. Added compact and detached window controls.
+- Added independent timers for original or current addresses, editable URLs and pause. Timed navigation avoids form resubmission.
+- Added background checks for stable releases, release notes, download progress, cancellation, package checks and EXE or Portable rollback. Public releases no longer require a token.
+- Added streaming conversations, Markdown, selections, page text, crops, explicit protocol settings and optional local history.
+- Fixed delayed session saves, duplicate startup tabs after redirects and library recovery after read errors.
+
+## 1.3.1
+
+Добавил настройки OpenAI, DeepSeek и совместимых сервисов. Добавил отдельное разрешение на отправку изображений.
+
+Added OpenAI, DeepSeek and compatible service settings with optional image support.
