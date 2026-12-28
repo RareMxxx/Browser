@@ -110,6 +110,14 @@ internal static class Program
         };
         var file = Path.Combine(profile, "session.json");
         File.WriteAllText(file, JsonSerializer.Serialize(seed));
+        // The hosted VM is already isolated. WebView2 can reject HWNDs on a
+        // secondary desktop there (0x80070578). Inherit the runner's desktop.
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+            Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") == "github-hosted")
+        {
+            Console.WriteLine("Using the GitHub-hosted desktop with an isolated profile.");
+            return await Workers(id, port, mode, null, file);
+        }
         // STARTUPINFO sets the desktop before WPF/STA initialization. Do not switch the input desktop.
         string name = "L1-" + id;
         var desktop = CreateDesktop(name, 0, 0, 0, 0x1ff, 0);
@@ -118,7 +126,7 @@ internal static class Program
         finally { CloseDesktop(desktop); }
     }
 
-    private static async Task<int> Workers(string id, int port, string mode, string name, string file)
+    private static async Task<int> Workers(string id, int port, string mode, string? name, string file)
     {
         string root = Root(id), exe = Path.Combine(AppContext.BaseDirectory, "WindowTests.exe");
         Environment.SetEnvironmentVariable("L1_WINDOW_TEST", id);
