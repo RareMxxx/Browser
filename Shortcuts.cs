@@ -79,6 +79,8 @@ internal sealed record Hotkey(string Id, string Title, Key Key, ModifierKeys Mod
     {
         if (!Assignable(key, mods)) return null;
         string gesture = Name(key, mods);
-        return Defaults.FirstOrDefault(k => k.Display(session) == gesture)?.Id;
+        // Existing custom shortcuts take priority over the notebook accelerator.
+        return Defaults.FirstOrDefault(k => k.Display(session) == gesture)?.Id ??
+            (key == Key.N && mods == (C | A) ? "notebook" : null);
     }
 }

@@ -149,6 +149,13 @@ internal static class Program
         foreach (var binding in Hotkey.Defaults)
             if (Hotkey.Match(session, binding.Key, binding.Modifiers) != binding.Id)
                 throw new InvalidOperationException($"Unreachable shortcut {binding.Id}");
+        const ModifierKeys notebookKeys = ModifierKeys.Control | ModifierKeys.Alt;
+        if (Hotkey.Match(session, Key.N, notebookKeys) != "notebook")
+            throw new InvalidOperationException("Notebook shortcut unavailable");
+        session.Keys["inner"] = "Ctrl+Alt+N";
+        Hotkey.Normalize(session);
+        if (Hotkey.Match(session, Key.N, notebookKeys) != "inner")
+            throw new InvalidOperationException("Notebook must respect previous shortcuts");
         session.Keys = new()
         {
             ["inner"] = "Ctrl+W", ["close"] = "Ctrl+V", ["settings"] = null!,

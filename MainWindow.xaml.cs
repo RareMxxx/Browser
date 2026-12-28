@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private bool _full;
     private bool _revealed;
     private bool _closing;
+    private NotebookWindow? _notebook;
     private readonly DispatcherTimer _edge = new() { Interval = TimeSpan.FromMilliseconds(125) };
     private DateTime _hideAfter;
     private Workspace Current => _loaded[_session.Tabs[_session.SelectedTab]];
@@ -66,6 +67,7 @@ public partial class MainWindow : Window
     private void SaveSoon()
     {
         if (_closing) return;
+        ValidateNotebookDock();
         // A fast-changing title must not keep delaying the write indefinitely.
         if (!_save.IsEnabled) _save.Start();
         UpdateDiagram();
@@ -77,6 +79,76 @@ public partial class MainWindow : Window
         bool saved = _session.Save(_file);
         SaveWarning.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
         return saved;
+    }
+
+    private string NotebookShortcut => Hotkey.Match(_session, Key.N, ModifierKeys.Control | ModifierKeys.Alt) == "notebook"
+        ? "Ctrl+Alt+N" : "";
+    private void Notebook_Click(object sender, RoutedEventArgs e) => ToggleNotebook();
+    private void ToggleNotebook() => ShowNotebook(true);
+    private void ShowNotebook() => ShowNotebook(false);
+
+    private void UpdateNotebookButton()
+    {
+        bool visible = _notebook is { IsVisible: true, WindowState: not WindowState.Minimized };
+        string action = IsNotebookDocked ? "Свернуть блокнот в панели" : visible ? "Свернуть блокнот"
+            : _notebook != null ? "Развернуть блокнот" : "Открыть блокнот";
+        string shortcut = NotebookShortcut;
+        if (_notebook != null) _notebook.ToggleShortcutEnabled = shortcut.Length > 0;
+        Notebook.ToolTip = shortcut.Length == 0 ? action : $"{action} ({shortcut})";
+        Notebook.Background = new SolidColorBrush(visible || IsNotebookDocked
+            ? Color.FromRgb(45, 93, 82) : Color.FromRgb(34, 53, 53));
+    }
+
+    private void ShowNotebook(bool toggle)
+    {
+        if (_closing || HandleDockedNotebook(toggle)) return;
+        if (_notebook == null)
+        {
+            // An owned WPF window would disappear when the browser is minimized.
+            _notebook = new NotebookWindow { Topmost = true, WindowStartupLocation = WindowStartupLocation.Manual };
+            ConnectNotebookDock(_notebook);
+            _notebook.Width = Math.Clamp(WorkArea.ActualWidth - 24, _notebook.MinWidth, _notebook.Width);
+            _notebook.Height = Math.Clamp(WorkArea.ActualHeight - 24, _notebook.MinHeight, _notebook.Height);
+            _notebook.SourceInitialized += (_, _) =>
+            {
+                var top = WorkArea.PointToScreen(new((WorkArea.ActualWidth - _notebook.Width) / 2, 12));
+                Workspace.PositionWindow(_notebook, top, 0, 0);
+            };
+            _notebook.StateChanged += (_, _) => UpdateNotebookButton();
+            _notebook.IsVisibleChanged += (_, _) => UpdateNotebookButton();
+            _notebook.Closed += (_, _) =>
+            {
+                ReleaseNotebookDock();
+                _notebook = null;
+                UpdateNotebookButton();
+            };
+            _notebook.Show();
+            _notebook.FocusEditor();
+        }
+        else if (toggle && _notebook.IsVisible && _notebook.WindowState != WindowState.Minimized)
+            _notebook.WindowState = WindowState.Minimized;
+        else
+        {
+            if (!_notebook.IsVisible) _notebook.Show();
+            if (_notebook.WindowState == WindowState.Minimized) _notebook.WindowState = _notebook.RestoreState;
+            _notebook.Activate();
+            _notebook.FocusEditor();
+        }
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || _notebook == null) return;
+        if (!_notebook.TryFlush())
+        {
+            e.Cancel = true;
+            ShowNotebook();
+            return;
+        }
+        ReleaseNotebookDock();
+        _notebook.Close();
+        if (_notebook != null) e.Cancel = true;
     }
 
     protected override void OnClosed(EventArgs e)
@@ -111,7 +183,7 @@ public partial class MainWindow : Window
 
     private void AddTab(string? url = null, WorkspaceState? restored = null, int profile = 0)
     {
-        var state = restored ?? new WorkspaceState { Name = DefaultName() };
+        var state = restored ?? WorkspaceState.NewTab(DefaultName());
         if (url != null)
         {
             state.Urls[0] = url;
@@ -143,11 +215,18 @@ public partial class MainWindow : Window
 
     private void TabTitle_Click(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount != 2 || sender is not Grid grid) return;
+        if (sender is not Grid grid || e.OriginalSource is TextBox) return;
         var state = (WorkspaceState)grid.DataContext;
         Tabs.SelectedItem = state;
         var box = (TextBox)grid.FindName("Rename");
-        box.Text = state.Name;
+        if (box.IsVisible) return;
+        if (e.ClickCount == 1)
+        {
+            Current.Active.PressSingleTab(e);
+            return;
+        }
+        if (e.ClickCount != 2) return;
+        box.Text = state.Header;
         box.Visibility = Visibility.Visible;
         box.Focus();
         box.SelectAll();
@@ -168,9 +247,10 @@ public partial class MainWindow : Window
         box.Visibility = Visibility.Collapsed;
         if (string.IsNullOrWhiteSpace(box.Text)) return;
         var state = (WorkspaceState)box.DataContext;
+        if (box.Text.Trim() == state.Header) return;
         state.Name = box.Text.Trim();
-        var label = (TextBlock)((Grid)box.Parent).Children[0];
-        label.GetBindingExpression(TextBlock.TextProperty)?.UpdateTarget();
+        state.FollowPageTitle = false;
+        state.RefreshHeader();
         SaveSoon();
     }
 
@@ -195,6 +275,7 @@ public partial class MainWindow : Window
     private void UpdateAddressLabel()
     {
         bool compact = Caption.ActualWidth is > 0 and < 840;
+        NotebookLabel.Visibility = Caption.ActualWidth is > 0 and < 920 ? Visibility.Collapsed : Visibility.Visible;
         Eye.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         AddressAction.Text = compact ? "URL" : _session.HideAddresses ? "Показать URL" : "Скрыть URL";
     }
@@ -203,6 +284,7 @@ public partial class MainWindow : Window
     {
         bool hidden = _session.HideAddresses;
         UpdateAddressLabel();
+        UpdateNotebookButton();
         Addresses.ToolTip = (hidden ? "Показать" : "Скрыть") + $" адресные строки ({ShortcutName("bars")})";
         AddWorkspace.ToolTip = $"Новая вкладка ({ShortcutName("new")})";
         Tabs.Tag = $"Закрыть вкладку ({ShortcutName("close")})";
@@ -292,6 +374,7 @@ public partial class MainWindow : Window
             "reload" => pane.ReloadPage,
             "shot" => () => BrowserUtilities.Screenshot(pane.Core),
             "analysis" => () => ToggleAnalysis(pane),
+            "notebook" => ToggleNotebook,
             "region" => () => AnalyzePane(pane, true),
             _ => (mods, key) switch
             {
@@ -319,13 +402,14 @@ public partial class MainWindow : Window
 
     private void Shortcut(object sender, KeyEventArgs e)
     {
-        if (_closing || Tabs.SelectedIndex < 0) return;
+        if (_closing || Tabs.SelectedIndex < 0 || NotebookEditorFocused) return;
         if (Assistant.IsKeyboardFocusWithin)
         {
             Key pressed = e.Key == Key.System ? e.SystemKey : e.Key;
             switch (Hotkey.Match(_session, pressed, Keyboard.Modifiers))
             {
                 case "analysis": DispatchShortcut(e, CloseAnalysis); break;
+                case "notebook": DispatchShortcut(e, ToggleNotebook); break;
                 case "region": DispatchShortcut(e, () => Assistant.PrepareSelected(true)); break;
             }
             return;
@@ -351,7 +435,7 @@ public partial class MainWindow : Window
             {
                 (ModifierKeys.Alt, >= Key.D1 and <= Key.D6) => () => Current.EditAddress(key - Key.D1),
                 (ModifierKeys.Alt, Key.F) => OpenMore,
-                (ModifierKeys.None, Key.Escape) when _full => ToggleFull,
+                (ModifierKeys.None, Key.Escape) when _full && !Current.Active.Suggestions.IsOpen => ToggleFull,
                 (ModifierKeys.None, Key.Escape) when Current.IsExpanded && e.OriginalSource is not TextBox => Current.ToggleFocus,
                 _ => null
             }

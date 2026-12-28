@@ -46,6 +46,7 @@ internal partial class SettingsWindow : Window
         SideButtons.IsChecked = _session.SideButtons;
         Sleep.IsChecked = _session.SleepInactive;
         Ads.IsChecked = _session.BlockAds;
+        GoogleSearchSuggestions.IsChecked = _session.GoogleSearchSuggestions;
         Divider.Value = _session.DividerSize;
         ThicknessLabel.Text = $"{_session.DividerSize} px";
         Updates.IsChecked = _session.AutoUpdate;
@@ -81,6 +82,7 @@ internal partial class SettingsWindow : Window
         _session.SideButtons = SideButtons.IsChecked == true;
         _session.SleepInactive = Sleep.IsChecked == true;
         _session.BlockAds = Ads.IsChecked == true;
+        _session.GoogleSearchSuggestions = GoogleSearchSuggestions.IsChecked == true;
         _session.AutoUpdate = Updates.IsChecked == true;
         _apply();
     }

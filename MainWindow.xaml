@@ -67,12 +67,28 @@
           <ListBox.ItemTemplate>
             <DataTemplate>
               <DockPanel>
-                <Path Data="M0,0H6V6H0Z M8,0H14V6H8Z M0,8H6V14H0Z M8,8H14V14H8Z"
-                      VerticalAlignment="Center" Fill="{StaticResource Mint}" Margin="0,0,10,0"/>
                 <Button DockPanel.Dock="Right" ToolTip="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Click="CloseTab_Click"
                         FontSize="10" MinWidth="24" Height="24" Content="&#xE711;"/>
                 <Grid Background="Transparent" MouseLeftButtonDown="TabTitle_Click" ToolTip="Двойной щелчок — переименовать">
-                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="13"/>
+                  <DockPanel>
+                    <Path VerticalAlignment="Center" Margin="0,0,10,0" StrokeLineJoin="Round">
+                      <Path.Style>
+                        <Style TargetType="Path">
+                          <Setter Property="Fill" Value="{StaticResource Mint}"/>
+                          <Setter Property="Data" Value="M0,0H6V6H0Z M8,0H14V6H8Z M0,8H6V14H0Z M8,8H14V14H8Z"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding SinglePage}" Value="True">
+                              <Setter Property="Fill" Value="Transparent"/>
+                              <Setter Property="Stroke" Value="{StaticResource Mint}"/>
+                              <Setter Property="StrokeThickness" Value="1.25"/>
+                              <Setter Property="Data" Value="M2,1H13Q15,1 15,3V12Q15,14 13,14H2Q1,14 1,12V3Q1,1 2,1Z M1,5H15"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Path.Style>
+                    </Path>
+                    <TextBlock Text="{Binding Header}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="13"/>
+                  </DockPanel>
                   <TextBox x:Name="Rename" MaxLength="50" Background="#171B23" Visibility="Collapsed"
                            LostKeyboardFocus="Rename_End" KeyDown="Rename_KeyDown"/>
                 </Grid>
@@ -110,6 +126,18 @@
           <StackPanel Orientation="Horizontal">
             <Path Data="{StaticResource Sparkle}" Fill="{StaticResource Mint}" Width="16" Height="16" Stretch="Uniform"/>
             <TextBlock Text="ИИ" FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold" Margin="6,0,0,1"/>
+          </StackPanel>
+        </Button>
+        <Button x:Name="Notebook" Click="Notebook_Click" AutomationProperties.Name="Блокнот"
+                Padding="10,0" Margin="0,0,4,0" Background="#223535" Foreground="{StaticResource Mint}">
+          <StackPanel Orientation="Horizontal">
+            <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                  StrokeThickness="1.45" StrokeLineJoin="Round" VerticalAlignment="Center"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Data="M5,1.5H15Q17,1.5 17,3.5V15Q17,17 15,17H5Q3,17 3,15V3.5Q3,1.5 5,1.5Z
+                        M1,5H5 M1,9H5 M1,13H5 M8,6H14 M8,9.5H13"/>
+            <TextBlock x:Name="NotebookLabel" Text="Блокнот" FontFamily="Segoe UI" FontSize="13"
+                       FontWeight="SemiBold" Margin="7,0,0,1" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
         <Button x:Name="Shield" Width="34" Click="Shield_Click">

@@ -159,6 +159,20 @@ internal static partial class TabTests
         var (a, b) = (panes[0], panes[1]);
         var ws = a.Workspace;
         var state = (WorkspaceState)main.Tabs.SelectedItem;
+        main.AddWorkspace.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        main.UpdateLayout();
+        var single = main.OpenPanes.Single(p => p.Workspace != ws);
+        Check(single.IsVisible && single.Search.IsVisible && !single.StartGrip.IsVisible && !single.InnerStrip.IsVisible &&
+            main.Tabs.SelectedItem is WorkspaceState { Count: 1, Header: "Новая вкладка" }, "ordinary plus opens one page");
+        single.NewInner();
+        Check(single.InnerStrip.IsVisible && single.InnerCount == 2, "inner tabs reveal their strip");
+        single.CloseInner();
+        Check(!single.InnerStrip.IsVisible, "closing the second tab removes the redundant strip");
+        single.Workspace.HideBars(true, true);
+        Check(single.InnerStrip.IsVisible && single.CompactAddresses.IsVisible, "compact mode keeps the URL toggle");
+        single.Workspace.HideBars(false);
+        main.CloseTestWorkspace();
+        main.UpdateLayout();
         a.HideBar(true);
         Check(a.InnerStrip.IsVisible && a.InnerHeaders.Children.Count == 1, "single tab and hidden address");
         a.Open(site + "/first");

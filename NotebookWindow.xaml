@@ -1,0 +1,287 @@
+<Window x:Class="L1Browser.NotebookWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Блокнот · L1 Browser" Icon="Assets/L1.ico" WindowStyle="None" Topmost="True"
+    WindowStartupLocation="CenterOwner" Width="780" Height="498" MinWidth="560" MinHeight="354"
+    Background="#121822" Foreground="#F1F6FA" FontFamily="Segoe UI" FontSize="13"
+    UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="46" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+  <Border x:Name="Surface" BorderThickness="1" BorderBrush="#42525C" TextElement.Foreground="#F1F6FA"
+          TextElement.FontFamily="Segoe UI" TextElement.FontSize="13" UseLayoutRounding="True"
+          TextOptions.TextFormattingMode="Display" PreviewKeyDown="KeyPressed" SizeChanged="ResizeEditor">
+    <Border.Resources>
+    <FontFamily x:Key="Symbols">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <SolidColorBrush x:Key="Muted" Color="#A8B6C5"/>
+    <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Padding" Value="8,0"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Action}">
+      <Setter Property="Background" Value="{StaticResource Mint}"/>
+      <Setter Property="Foreground" Value="#0F2B27"/>
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="16,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Fill" Background="{TemplateBinding Background}" CornerRadius="10"
+                    BorderBrush="#50FFFFFF" BorderThickness="1" Padding="{TemplateBinding Padding}">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Fill" Property="Background" Value="#ACF7E0"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Fill" Property="Background" Value="#70CBB0"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value=".46"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="#D9E2E9"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Entry.Name}"/>
+      <Setter Property="ToolTip" Value="{Binding Entry.Name}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Fill" CornerRadius="9" Padding="6,0" BorderThickness="1" BorderBrush="Transparent"
+                    Background="Transparent" Margin="0,1" Height="32">
+              <ContentPresenter VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Fill" Property="Background" Value="#11FFFFFF"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Fill" Property="Background" Value="#2192E7CE"/>
+                <Setter TargetName="Fill" Property="BorderBrush" Value="#2C92E7CE"/>
+                <Setter Property="Foreground" Value="{StaticResource Mint}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="9"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
+              <Track.Thumb>
+                <Thumb>
+                  <Thumb.Template>
+                    <ControlTemplate TargetType="Thumb">
+                      <Border Background="#42CDE7EE" Margin="3,0,1,0" CornerRadius="3"/>
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    </Border.Resources>
+    <Border.Background>
+      <LinearGradientBrush StartPoint="0,0" EndPoint=".95,1">
+        <GradientStop Color="#1F393C" Offset="0"/>
+        <GradientStop Color="#151F29" Offset=".34"/>
+        <GradientStop Color="#121922" Offset=".66"/>
+        <GradientStop Color="#27283C" Offset="1"/>
+      </LinearGradientBrush>
+    </Border.Background>
+    <DockPanel x:Name="Shell" Margin="12,0,12,12">
+      <DockPanel x:Name="Bar" DockPanel.Dock="Top" Height="48">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button x:Name="Dock" Click="ToggleDock" Style="{StaticResource Action}" Margin="0,0,5,0" Focusable="False"
+                  ToolTip="В панель браузера" Foreground="#DAE8EE" Background="#0CFFFFFF">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="DockIcon" Text="&#xE8A9;" FontFamily="{StaticResource Symbols}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="DockLabel" Margin="7,0,0,0" VerticalAlignment="Center" Text="В панель"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="Pin" Click="TogglePin" Margin="0,0,6,0" Focusable="False">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Content" Value="&#xE718;"/>
+                <Setter Property="ToolTip" Value="Закрепить поверх окон"/>
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Topmost, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource Mint}"/>
+                    <Setter Property="Background" Value="#1992E7CE"/>
+                    <Setter Property="Content" Value="&#xE718;"/>
+                    <Setter Property="ToolTip" Value="Открепить окно"/>
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+          <Button x:Name="Minimize" Content="&#xE921;" ToolTip="Свернуть (Ctrl+Alt+N)" Focusable="False" Click="MinimizeWindow" FontSize="12"/>
+          <Button x:Name="Zoom" Content="&#xE922;" ToolTip="Развернуть" Focusable="False" Click="ZoomWindow" FontSize="12"/>
+          <Button Content="&#xE711;" ToolTip="Закрыть (Esc)" Click="CloseWindow" FontSize="12"/>
+        </StackPanel>
+        <Button x:Name="Browse" WindowChrome.IsHitTestVisibleInChrome="True" Visibility="Collapsed" Content="&#xE700;"
+                ToolTip="Показать папки и заметки" Click="ToggleTree"/>
+        <TextBlock x:Name="AppIcon" FontFamily="{StaticResource Symbols}" Foreground="{StaticResource Mint}" Text="&#xE70B;"
+                   Margin="6,0,10,0" FontSize="18" VerticalAlignment="Center"/>
+        <TextBlock Text="Блокнот" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+        <TextBlock x:Name="Status" Margin="16,2,6,0" FontSize="12" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+      </DockPanel>
+      <Border x:Name="Alert" DockPanel.Dock="Top" Visibility="Collapsed" CornerRadius="9" Background="#39302C"
+              Padding="12,8" Margin="0,0,0,10">
+        <TextBlock x:Name="Warning" Foreground="#FFD1AF" TextWrapping="Wrap"/>
+      </Border>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition x:Name="TreeColumn" Width="29*" MinWidth="194"/>
+          <ColumnDefinition x:Name="Gap" Width="12"/>
+          <ColumnDefinition x:Name="EditorColumn" Width="71*" MinWidth="304"/>
+        </Grid.ColumnDefinitions>
+        <DockPanel x:Name="Sidebar">
+          <Border DockPanel.Dock="Top" Background="#13000000" BorderBrush="#24FFFFFF" BorderThickness="1"
+                  CornerRadius="11" Height="36" Margin="0,1,0,10">
+            <DockPanel Margin="10,0,2,0">
+              <TextBlock Text="&#xE721;" FontFamily="{StaticResource Symbols}" VerticalAlignment="Center"
+                         Foreground="{StaticResource Muted}" Margin="0,0,7,0"/>
+              <Button DockPanel.Dock="Right" x:Name="ClearSearch" Visibility="Collapsed" Click="ResetSearch"
+                      Content="&#xE711;" FontSize="10" ToolTip="Сбросить поиск"/>
+              <Grid>
+                <TextBlock x:Name="SearchHint" Text="Поиск заметок" Margin="2,0,0,0" Foreground="{StaticResource Muted}"
+                           VerticalAlignment="Center" IsHitTestVisible="False"/>
+                <TextBox x:Name="Search" TextChanged="SearchChanged" ToolTip="Поиск по названию и тексту (Ctrl+F)"
+                         AutomationProperties.Name="Поиск по названию и тексту"/>
+              </Grid>
+            </DockPanel>
+          </Border>
+          <DockPanel DockPanel.Dock="Top" Height="32" Margin="0,0,0,4">
+            <Button x:Name="AddNote" DockPanel.Dock="Right" ToolTip="Новая заметка (Ctrl+N)"
+                    Content="&#xE710;" Click="NewNote" Foreground="{StaticResource Mint}"/>
+            <Button x:Name="AddFolder" DockPanel.Dock="Right" ToolTip="Новая папка (Ctrl+Shift+N)"
+                    Click="NewFolder">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
+                    StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                    Data="M8,13 H2 Q1,13 1,12 V3 Q1,2 2,2 H6 L8,4 H14 Q15,4 15,5 V8 M1,6 H15 M12.5,9 V15 M9.5,12 H15.5"/>
+            </Button>
+            <Button x:Name="Root" HorizontalAlignment="Left" Style="{StaticResource Action}" FontWeight="SemiBold"
+                    ToolTip="Перейти в корень блокнота" Click="GoToRoot" Content="Все заметки"/>
+          </DockPanel>
+          <Grid>
+            <ListBox x:Name="Tree" BorderThickness="0" Background="Transparent" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling"
+                     SelectionChanged="SelectRow" PreviewMouseLeftButtonUp="RowClick" PreviewMouseRightButtonDown="RightClick"
+                     AutomationProperties.Name="Папки и заметки">
+              <ListBox.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="Новая заметка" Click="NewNote" InputGestureText="Ctrl+N"/>
+                  <MenuItem Header="Новая папка" Click="NewFolder" InputGestureText="Ctrl+Shift+N"/>
+                  <Separator/>
+                  <MenuItem Header="Переименовать" Click="Rename" InputGestureText="F2"/>
+                  <MenuItem Header="Удалить…" Click="Delete" InputGestureText="Del"/>
+                </ContextMenu>
+              </ListBox.ContextMenu>
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="{Binding Indent}">
+                    <TextBlock FontFamily="{StaticResource Symbols}" Text="{Binding Arrow}" Width="{Binding ArrowWidth}"
+                               VerticalAlignment="Center" FontSize="10" Foreground="{StaticResource Muted}"/>
+                    <TextBlock FontFamily="{StaticResource Symbols}" Text="{Binding Icon}" FontSize="15"
+                               VerticalAlignment="Center" Margin="0,0,8,0" Opacity=".87"/>
+                    <TextBlock Text="{Binding Entry.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="NoResults" VerticalAlignment="Top" Foreground="{StaticResource Muted}"
+                       Margin="8,9" TextWrapping="Wrap" IsHitTestVisible="False"/>
+          </Grid>
+        </DockPanel>
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="Transparent"
+                      ResizeBehavior="PreviousAndNext" ResizeDirection="Columns"/>
+        <Border x:Name="Paper" Grid.Column="2" CornerRadius="16" BorderBrush="#29FFFFFF" BorderThickness="1" Padding="18,12,18,14">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint=".78,1">
+              <GradientStop Color="#16F7FFFD" Offset="0"/>
+              <GradientStop Color="#0CF0F2FF" Offset="1"/>
+            </LinearGradientBrush>
+          </Border.Background>
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" x:Name="Heading" Margin="0,0,0,12">
+              <DockPanel Margin="-4,0,-6,9">
+                <Button DockPanel.Dock="Right" Content="&#xE74D;" Foreground="{StaticResource Muted}" ToolTip="Удалить…" Click="Delete"/>
+                <Button DockPanel.Dock="Right" Content="&#xE70F;" Foreground="{StaticResource Muted}"
+                        ToolTip="Переименовать (F2)" Click="Rename"/>
+                <Button Click="GoToParent" Style="{StaticResource Action}" Padding="6,0" HorizontalAlignment="Left"
+                        ToolTip="Перейти в родительскую папку">
+                  <DockPanel>
+                    <TextBlock FontFamily="{StaticResource Symbols}" Text="&#xE8B7;" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="Location" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                </Button>
+              </DockPanel>
+              <TextBox x:Name="NameEditor" FontSize="22" FontWeight="SemiBold" Height="35" MaxLength="160"
+                       AutomationProperties.Name="Название" TextChanged="EditTitle" LostKeyboardFocus="FinishTitle"/>
+            </StackPanel>
+            <Grid>
+            <DockPanel x:Name="Note">
+              <Border x:Name="Footer" DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="#18FFFFFF" Margin="0,12,0,0" Padding="0,12,0,0">
+                <DockPanel>
+                  <Button x:Name="CopyButton" DockPanel.Dock="Right" Click="CopyNote" Style="{StaticResource Primary}"
+                          ToolTip="Копировать весь текст заметки (Ctrl+Shift+C)">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock x:Name="CopyIcon" FontFamily="{StaticResource Symbols}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                      <TextBlock x:Name="CopyLabel"/>
+                    </StackPanel>
+                  </Button>
+                  <TextBlock x:Name="Count" FontSize="12" Foreground="{StaticResource Muted}"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="2,0,8,0"/>
+                </DockPanel>
+              </Border>
+              <Grid>
+                <TextBlock x:Name="EditorHint" Text="Введите текст заметки…" IsHitTestVisible="False"
+                           FontSize="15" Foreground="{StaticResource Muted}" Margin="2,1,0,0"/>
+                <TextBox x:Name="Editor" TextChanged="EditText" AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                         FontSize="15" TextBlock.LineHeight="23" VerticalContentAlignment="Top"
+                         AutomationProperties.Name="Текст заметки">
+                  <TextBox.Template>
+                    <ControlTemplate TargetType="TextBox">
+                      <Border Background="Transparent">
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+                      </Border>
+                    </ControlTemplate>
+                  </TextBox.Template>
+                </TextBox>
+              </Grid>
+            </DockPanel>
+            <StackPanel x:Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center">
+              <Border x:Name="Badge" Background="#1592E7CE" BorderBrush="#2A92E7CE" BorderThickness="1" Width="54" Height="54" CornerRadius="17">
+                <TextBlock x:Name="Illustration" FontFamily="{StaticResource Symbols}" Foreground="{StaticResource Mint}"
+                           FontSize="25" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <TextBlock x:Name="WelcomeTitle" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" Margin="0,14,0,6"/>
+              <TextBlock x:Name="WelcomeHint" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="300" LineHeight="19"
+                         Foreground="{StaticResource Muted}"/>
+              <Button x:Name="Start" HorizontalAlignment="Center" Style="{StaticResource Primary}" Margin="0,18,0,0"
+                      ToolTip="Новая заметка (Ctrl+N)" Click="NewNote" Content="Создать заметку"/>
+            </StackPanel>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </DockPanel>
+  </Border>
+</Window>

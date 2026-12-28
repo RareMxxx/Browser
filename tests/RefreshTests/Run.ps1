@@ -13,7 +13,7 @@ try {
     New-Item -ItemType Directory -Path $profile -Force | Out-Null
     Write-Output "Test profile $profile"
     $project = Join-Path $PSScriptRoot 'RefreshTests.csproj'
-    & $Dotnet build $project -c Release -p:NuGetAudit=false
+    & $Dotnet build $project -t:Rebuild -c Release -p:NuGetAudit=false
     if ($LASTEXITCODE) { throw 'Build failed' }
     $test = Join-Path $PSScriptRoot 'bin\Release\net10.0-windows\win-x64\RefreshTests.dll'
     foreach ($phase in 'start','restart') {

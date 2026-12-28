@@ -29,6 +29,12 @@ public partial class BrowserPane
     [DllImport("user32.dll")]
     private static extern IntPtr GetAncestor(IntPtr handle, uint flags);
 
+    internal void PressSingleTab(MouseButtonEventArgs e)
+    {
+        if (!Detached && _state.SinglePage && InnerStrip.Visibility == Visibility.Collapsed)
+            PressTab(ActiveTab, e);
+    }
+
     private void PressTab(LiveTab tab, MouseButtonEventArgs e)
     {
         if (_disposed || _pressedTab != null || Window.GetWindow(this) is not { } host || !CaptureMouse()) return;
@@ -78,7 +84,7 @@ public partial class BrowserPane
         {
             if (Math.Abs(local.X - _pressPoint.X) < SystemParameters.MinimumHorizontalDragDistance &&
                 Math.Abs(local.Y - _pressPoint.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-            InnerStrip.Focus();
+            if (InnerStrip.IsVisible) InnerStrip.Focus();
             if (_pressedTab == null) return;
             _dragHint = new Popup
             {
@@ -117,7 +123,7 @@ public partial class BrowserPane
             _savedBrush = _highlight?.InnerStrip.Background;
         }
         _edgeScroll.IsEnabled = _scrollDirection != 0;
-        if (drop.Pane is { } pane)
+        if (drop.Pane is { } pane && pane.InnerStrip.IsVisible)
         {
             pane.InnerStrip.Background = DropColor;
             var headers = pane.InnerHeaders;
@@ -155,7 +161,7 @@ public partial class BrowserPane
         {
             if (!pane.IsVisible || !pane.IsLoaded || pane._disposed || Window.GetWindow(pane) != host ||
                 !Contains(pane, screen)) continue;
-            if (Contains(pane.InnerStrip, screen))
+            if (pane.InnerStrip.IsVisible && Contains(pane.InnerStrip, screen))
             {
                 var scroll = pane.InnerScroll;
                 double x = scroll.PointFromScreen(screen).X;
@@ -171,7 +177,7 @@ public partial class BrowserPane
             }
             if (pane != this) return new(pane, pane.InnerCount);
             // Also permit tearing off from a maximized/full-screen window.
-            return new(NewWindow: PointFromScreen(screen).Y > InnerStrip.ActualHeight + 55);
+            return new(NewWindow: PointFromScreen(screen).Y > (InnerStrip.IsVisible ? InnerStrip.ActualHeight : 0) + 55);
         }
         return default;
     }

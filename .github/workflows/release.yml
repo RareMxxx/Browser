@@ -53,6 +53,10 @@ jobs:
           if ($installer.ExitCode -ne 0) { throw "WebView2 install failed ($($installer.ExitCode))" }
       - name: Test WebView2
         run: dotnet run --project tests/FilterTests -c Release
+      - name: Test search suggestions and privacy
+        run: dotnet run --project tests/SuggestionTests -c Release
+      - name: Test notebook
+        run: dotnet run --project tests/NotebookTests -c Release
       - name: Test recovery and WebView2 download lifetime
         run: dotnet run --project tests/LibraryTests -c Release
       - name: Test assistant rendering, streaming and attachments

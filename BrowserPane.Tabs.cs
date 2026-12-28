@@ -39,11 +39,12 @@ public partial class BrowserPane
         internal Uri? RefreshAnchor;
         internal ulong? RefreshNavigation;
         internal CoreWebView2? Core => View?.CoreWebView2;
-        internal string Caption => !string.IsNullOrWhiteSpace(State.Title) ? State.Title
-            : Address.WebUri(State.Url)?.Host ?? "Новая вкладка";
+        internal string Caption => State.Caption;
         internal void UpdateCaption()
         {
             if (Label != null) Label.Text = (State.RefreshPaused ? "Ⅱ " : State.RefreshRunning ? "↻ " : "") + Caption;
+            if (!Owner.IsTabWindow && Owner._index == 0 && this == Owner.ActiveTab)
+                Owner._state.RefreshHeader();
         }
     }
 
@@ -175,8 +176,8 @@ public partial class BrowserPane
         AnalysisRevision++;
         var tab = ActiveTab;
         tab.InactiveSince = 0;
-        StoreUrl(Location.Text = tab.State.Url);
-        Search.Text = tab.Draft;
+        SetFields(tab.State.Url, tab.Draft);
+        StoreUrl(tab.State.Url);
         Error.Visibility = Visibility.Collapsed;
         if (tab.View == null)
         {
@@ -216,6 +217,7 @@ public partial class BrowserPane
 
     private void UpdateStrip()
     {
+        UpdateStripVisibility();
         SyncRefresh();
         InnerHeaders.Children.Clear();
         foreach (var tab in _tabs)

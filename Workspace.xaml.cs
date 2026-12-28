@@ -143,6 +143,7 @@ public partial class Workspace : UserControl, IDisposable
         ArrangePanes();
         foreach (var pane in _panes.Skip(_state.Count))
             if (_floating.TryGetValue(pane, out var host)) host.Close();
+        _state.RefreshHeader();
         _changed();
     }
 

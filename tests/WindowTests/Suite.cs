@@ -91,6 +91,7 @@ internal sealed partial class Suite(MainWindow main, string root, int port, stri
             await Until(() => !(bool)Get(Get(pane, "ActiveTab"), "RestorePosition"), "scroll restoration");
             Check(await Js(pane, "Math.abs(scrollY-731)<2") == "true", "scroll after process restart");
             if (addresses) await RestoredBars(pane);
+            if (mode == "--all") await NotebookAfterRestart();
             Call(pane, "SelectInner", 0);
             await Ready(pane, "first");
             Check(await Js(pane, "document.title") == "\"/first\"", "lazy inner tab after restart");
@@ -105,6 +106,7 @@ internal sealed partial class Suite(MainWindow main, string root, int port, stri
         await Until(() => Math.Abs((double)Get(Get(Get(pane, "ActiveTab"), "State"), "ScrollY") - 731) < 2,
             "scroll sampled by browser");
         if (addresses) await HideForRestart(pane);
+        if (mode == "--all") await NotebookBeforeExit();
         CheckTree();
     }
 

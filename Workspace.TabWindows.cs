@@ -92,16 +92,16 @@ public partial class Workspace
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
 
-    private static void PositionWindow(Window window, Point screen)
+    internal static void PositionWindow(Window window, Point screen, double offsetX = 95, double offsetY = 20)
     {
         var cursor = new System.Drawing.Point((int)screen.X, (int)screen.Y);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (!GetMonitorInfo(MonitorFromPoint(cursor, 2), ref info)) return;
         var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
         var bounds = info.Work;
-        int x = Math.Clamp(cursor.X - (int)(95 * dpi.DpiScaleX), bounds.Left,
+        int x = Math.Clamp(cursor.X - (int)(offsetX * dpi.DpiScaleX), bounds.Left,
             Math.Max(bounds.Left, bounds.Right - (int)(window.Width * dpi.DpiScaleX)));
-        int y = Math.Clamp(cursor.Y - (int)(20 * dpi.DpiScaleY), bounds.Top,
+        int y = Math.Clamp(cursor.Y - (int)(offsetY * dpi.DpiScaleY), bounds.Top,
             Math.Max(bounds.Top, bounds.Bottom - (int)(window.Height * dpi.DpiScaleY)));
         SetWindowPos(new WindowInteropHelper(window).Handle, IntPtr.Zero, x, y, 0, 0, 0x0015);
     }

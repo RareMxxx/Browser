@@ -60,6 +60,8 @@
               <CheckBox x:Name="SideButtons" Content="Боковые кнопки мыши переключают рабочие вкладки"/>
               <CheckBox x:Name="Sleep" Content="Усыплять скрытые панели через две минуты"/>
               <CheckBox x:Name="Ads" Content="Блокировать рекламу"/>
+              <CheckBox x:Name="GoogleSearchSuggestions" Content="Подсказки поиска Google" Margin="0,0,0,3"/>
+              <TextBlock Style="{StaticResource Note}" Margin="20,0,0,8" Text="Если включить, Google получит текст по мере ввода. Локальные подсказки работают всегда."/>
               <Border Height="1" Background="#303847" Margin="0,8,0,20"/>
               <DockPanel>
                 <TextBlock x:Name="ThicknessLabel" DockPanel.Dock="Right" Foreground="{StaticResource Mint}" FontSize="14"/>

@@ -154,6 +154,7 @@ public partial class MainWindow
         {
             var saved = CurrentState.Snapshot();
             saved.Name = input.Text.Trim();
+            saved.FollowPageTitle = false;
             if (preset is WorkspaceState old) _session.Worksets.Remove(old);
             _session.Worksets.Add(saved);
             SaveSoon();
@@ -183,6 +184,7 @@ public partial class MainWindow
         menu.Items.Add(Item("Расширения", () => ShowLibrary(3), icon: "\uEA86"));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("ИИ-ассистент", () => ToggleAnalysis(Current.Active), ShortcutName("analysis"), icon: "\uE8A5"));
+        menu.Items.Add(Item("Блокнот", ShowNotebook, NotebookShortcut, icon: "\uE70B"));
         menu.Items.Add(Item("Память панелей", () => BrowserUtilities.Monitor(MonitorSources), icon: "\uE9D9"));
         menu.Items.Add(Item(_session.HideAddresses ? "Показать адресные строки" : "Скрыть адресные строки",
             ToggleAddresses, ShortcutName("bars"), icon: _session.HideAddresses ? "\uED1A" : "\uE7B3"));

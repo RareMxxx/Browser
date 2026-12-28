@@ -32,6 +32,7 @@ internal sealed class RefreshTests : App
             if (!restart)
             {
                 Migration();
+                state.Count = 4;
                 state.Urls[0] = server.Origin + "/a";
                 state.Sanitize();
             }

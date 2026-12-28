@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -12,13 +13,14 @@ internal sealed class BrowserSession
     private string? _recoveryPath;
 
     [System.Text.Json.Serialization.JsonRequired]
-    public List<WorkspaceState> Tabs { get; set; } = [new()];
+    public List<WorkspaceState> Tabs { get; set; } = [WorkspaceState.NewTab()];
     public int SelectedTab { get; set; }
     public bool HideAddresses { get; set; }
     public bool KeepAddressesInFocus { get; set; }
     public bool AutoHide { get; set; }
     public bool SleepInactive { get; set; } = true;
     public bool BlockAds { get; set; }
+    public bool GoogleSearchSuggestions { get; set; }
     public bool SideButtons { get; set; }
     public bool AutoUpdate { get; set; }
     public int DividerSize { get; set; } = 8;
@@ -54,7 +56,7 @@ internal sealed class BrowserSession
         {
             if (!startup) throw new JsonException();
             if (stream is FileStream file) session._recoveryPath = file.Name;
-            session.Tabs.Add(new());
+            session.Tabs.Add(WorkspaceState.NewTab());
         }
         session.SelectedTab = Math.Clamp(session.SelectedTab, 0, session.Tabs.Count - 1);
         session.AllowedSites = new((session.AllowedSites ?? []).Where(host =>
@@ -126,6 +128,7 @@ internal sealed class InnerTab
 
     public string Url { get; set; } = "";
     public string Title { get; set; } = "";
+    internal string Caption => !string.IsNullOrWhiteSpace(Title) ? Title : Address.WebUri(Url)?.Host ?? "Новая вкладка";
     // Null means the panel's default. A moved tab keeps its original account.
     public int? Profile { get; set; }
     public double ScrollX { get; set; }
@@ -220,8 +223,24 @@ internal sealed class TabWindowState
     public PaneOptions Options { get; set; } = new();
 }
 
-internal sealed class WorkspaceState : LayoutPreset
+internal sealed class WorkspaceState : LayoutPreset, INotifyPropertyChanged
 {
+    // Older sessions without Count used four panes. Only newly created tabs start with one.
+    internal static WorkspaceState NewTab(string name = "") => new() { Name = name, Count = 1, FollowPageTitle = true };
+    public bool FollowPageTitle { get; set; }
+    [JsonIgnore]
+    public bool SinglePage => Count == 1 && Options[0].InnerTabs.Count <= 1;
+    [JsonIgnore]
+    public string Header => FollowPageTitle && SinglePage
+        ? Options[0].InnerTabs.FirstOrDefault()?.Caption ?? "Новая вкладка" : Name;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    internal void RefreshHeader()
+    {
+        PropertyChanged?.Invoke(this, new(nameof(Header)));
+        PropertyChanged?.Invoke(this, new(nameof(SinglePage)));
+    }
+
     public List<TabWindowState> TabWindows { get; set; } = [];
     public bool SyncScroll { get; set; }
     public string[] Urls { get; set; } = ["", "", "", "", "", ""];

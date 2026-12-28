@@ -75,12 +75,12 @@ internal static partial class TabTests
         var destination = b.Core;
         static Point Header(BrowserPane pane, int i) =>
             ((FrameworkElement)pane.InnerHeaders.Children[i]).PointToScreen(new(35, 13));
-        static void Drag(BrowserPane pane, int index, Point point)
+        static void Drag(BrowserPane pane, int index, Point point, Point? start = null)
         {
             Window host = Window.GetWindow(pane);
             host.Activate();
             host.UpdateLayout();
-            Point from = Header(pane, index);
+            Point from = start ?? Header(pane, index);
             // Prime WPF's mouse input provider even if the physical pointer is on a different monitor.
             if (!Mouse.Capture(host, CaptureMode.SubTree)) throw new InvalidOperationException("Cannot prime test input");
             MouseMessage(host, 0x0200, from);
@@ -147,5 +147,25 @@ internal static partial class TabTests
         Release(a, page);
         Check(b.Core == original && b.Model.SelectedInner == 1, "drop on live page appends a tab");
         b.MoveInnerTo(1, a, 0);
+
+        a.Workspace.ChangeCount(1);
+        main.UpdateLayout();
+        await Task.Delay(150);
+        Check(!a.InnerStrip.IsVisible && !a.PageGrip.IsVisible && a.Location.IsVisible &&
+            a.Back.IsVisible && a.Forward.IsVisible && a.PageMenu.IsVisible, "single page keeps navigation and page tools");
+        var caption = (FrameworkElement)main.Tabs.ItemContainerGenerator.ContainerFromIndex(main.Tabs.SelectedIndex);
+        Drag(a, 0, outside, caption.PointToScreen(new(42, 16)));
+        Release(a, outside);
+        await Task.Delay(180);
+        var torn = main.OpenPanes.Single(p => p.IsTabWindow);
+        Check(torn.Core == original && a.Empty && torn.InnerStrip.IsVisible, "caption tears off the only tab");
+        var reattach = (Button)LogicalTreeHelper.FindLogicalNode(Window.GetWindow(torn), "FloatReattach");
+        reattach.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        main.UpdateLayout();
+        Check(a.Core == original && !a.InnerStrip.IsVisible && !main.OpenPanes.Any(p => p.IsTabWindow),
+            "returning the only tab keeps its live page and a single header");
+        a.Workspace.ChangeCount(2);
+        main.UpdateLayout();
+        Check(a.InnerStrip.IsVisible && a.PageGrip.IsVisible && b.Core == destination, "grid and hidden page restored");
     }
 }

@@ -4,7 +4,7 @@
 
 ## Работа в браузере
 
-Каждая **рабочая вкладка** начинается с сетки 2×2. В каждой **панели** можно открыть несколько вкладок с независимой навигацией. Введите адрес сайта, `localhost:8080` или запрос для поиска в Google.
+В новом профиле и в каждой новой **рабочей вкладке** открывается одна страница. Нужны несколько страниц рядом? Выберите сетку в меню раскладок. Сохранённые раскладки остаются на месте. В каждой **панели** можно открыть несколько вкладок с независимой навигацией.
 
 ### Запуск
 
@@ -13,6 +13,18 @@
 - `L1Browser-x64.msi` устанавливает браузер для текущего пользователя и добавляет ярлык в меню «Пуск».
 - `L1Browser.exe` можно запустить без установки.
 - `L1Browser-portable-x64.zip` распакуйте в доступную для записи папку. Оставьте `portable.flag` рядом с `L1Browser.exe`. При запуске браузер создаст там папку `Data`.
+
+### Подсказки и блокнот
+
+Введите адрес сайта, `localhost:8080` или поисковый запрос на новой странице либо в адресной строке. В списке появятся локальные варианты из истории, закладок, прошлых запросов и списка известных сайтов. Выберите вариант клавишами ↑ и ↓. **Enter** открывает его, **Tab** дополняет ввод, **Esc** закрывает список.
+
+**Подсказки поиска Google** по умолчанию выключены. Их можно включить прямо в списке или в разделе **Настройки → Интерфейс**. Тогда Google будет получать текст запроса по мере ввода.
+
+Кнопка «Блокнот» в шапке и `Ctrl+Alt+N` сворачивают блокнот и возвращают ту же заметку. Выберите «В панель», чтобы открыть её в сетке рядом с сайтом. Блокнот можно вернуть в отдельное окно. По умолчанию оно поверх остальных окон, но его можно открепить.
+
+В дереве можно создавать папки и страницы, а поиск помогает найти нужную запись. Изменения сохраняются автоматически. Чтобы вставить готовый ответ в любой чат, откройте страницу с шаблоном и нажмите **Копировать** в блокноте.
+
+Блокнот хранится локально в `notebook.json` рядом с `session.json`. Заметки не синхронизируются. Не храните в них пароли.
 
 ### Панели и вкладки
 
@@ -62,7 +74,7 @@
 
 ## Using L1 Browser
 
-Each **workspace tab** starts with four panes. Each **pane** can hold multiple tabs with independent navigation histories. Enter a URL, a local address such as `localhost:8080`, or a Google search query.
+New profiles and new **workspace tabs** start with one page. To see several pages side by side, pick a grid from the layout menu. Your saved layouts stay available. Each **pane** can hold multiple tabs with independent navigation histories.
 
 ### Getting started
 
@@ -71,6 +83,18 @@ Windows x64 and Microsoft Edge WebView2 Runtime are required. The build includes
 - `L1Browser-x64.msi` installs for the current user and adds a Start menu shortcut.
 - `L1Browser.exe` runs without installation.
 - Extract `L1Browser-portable-x64.zip` to a writable folder. Keep `portable.flag` beside `L1Browser.exe`. The app creates a local `Data` folder on launch.
+
+### Suggestions and notebook
+
+Type a URL, a local address such as `localhost:8080`, or a search query on a new page or in the address bar. Local suggestions come from your history, bookmarks, past searches and a list of popular sites. Use ↑ and ↓ to select a suggestion. **Enter** opens it, **Tab** completes your input, and **Esc** closes the list.
+
+**Google search suggestions** are off by default. You can turn them on in the list or under **Settings → Interface**. When enabled, Google receives your search text as you type.
+
+Use the **Notebook** button in the header or `Ctrl+Alt+N` to minimize the notebook or return to the same note. Choose **В панель** to place it beside a website in the grid. You can move it back to a separate window. The window stays on top until you unpin it.
+
+Organize pages in a folder tree and search your notes. Changes save automatically. To reuse a saved reply, open its page, click **Copy** in the notebook and paste the template into any chat.
+
+The notebook lives in `notebook.json` next to `session.json` on this device. Notes don’t sync. Keep passwords out of the notebook.
 
 ### Panes and tabs
 
@@ -138,6 +162,7 @@ The browser checks file size, SHA-256 and version. EXE and Portable users can ro
 | F5 / Ctrl+R | Обновить страницу | Reload |
 | Ctrl+Shift+S | Снимок всей страницы в PNG | Full-page PNG screenshot |
 | Ctrl+Alt+I | Открыть или закрыть панель ИИ | Toggle AI analysis |
+| Ctrl+Alt+N | Свернуть блокнот или вернуться к той же заметке | Minimize the notebook or return to the same note |
 | Ctrl+Alt+S | Выделить область для ИИ | Select an area for analysis |
 | Ctrl+Enter | В поле вопроса — отправить запрос | Send from the question field |
 | Ctrl+D / Ctrl+Shift+O | Переключить закладку или открыть список | Toggle bookmark or show bookmarks |
@@ -154,6 +179,8 @@ Windows x64 · .NET 10 SDK · Microsoft Edge WebView2 Runtime
 dotnet run --project tests/SessionTests -c Release
 dotnet run --project tests/AnalysisTests -c Release
 dotnet run --project tests/FilterTests -c Release
+dotnet run --project tests/SuggestionTests -c Release
+dotnet run --project tests/NotebookTests -c Release
 dotnet run --project tests/LibraryTests -c Release
 dotnet run --project tests/AnalysisMarkdownTests -c Release
 dotnet run --project tests/AnalysisPanelTests -c Release

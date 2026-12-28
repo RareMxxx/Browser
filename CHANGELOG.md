@@ -2,6 +2,10 @@
 
 ## 1.4.0
 
+- В новом профиле и новых вкладках теперь открывается одна страница. Сетку можно выбрать вручную, сохранённые раскладки остались на месте.
+- Добавил локальные подсказки на новой странице и в адресной строке. Подсказки Google выключены по умолчанию. Если их включить, Google получит текст запроса по мере ввода.
+- Добавил локальный блокнот с деревом папок и страниц, поиском и автосохранением. Окно можно открепить, чтобы оно не оставалось поверх остальных. Кнопка «Копировать» в блокноте копирует шаблон ответа для вставки в любой чат.
+- Кнопка «Блокнот» в шапке и `Ctrl+Alt+N` сворачивают блокнот и возвращают ту же заметку. Выберите «В панель», чтобы открыть её в сетке рядом с сайтом. Блокнот можно вернуть в отдельное окно.
 - Добавил перенос живых вкладок между панелями и окнами, сортировку и возврат в сетку. При переносе сохраняются профиль и состояние страницы.
 - Оставил вкладки видимыми при скрытых адресах. Добавил переключатели URL в компактном режиме и в отдельных окнах.
 - Разделил таймеры вкладок. Можно выбрать первичный или текущий адрес, изменить ссылку и поставить отсчёт на паузу. Таймер больше не повторяет отправку формы.
@@ -11,6 +15,10 @@
 
 ### English
 
+- New profiles and new tabs start with one page. Pick a grid when you need one. Saved layouts stay available.
+- Added local suggestions on new pages and in the address bar. Google suggestions are off by default. Enabling them sends search text to Google as you type.
+- Added a local notebook with a folder and page tree, search and autosave. Unpin the window to turn off always-on-top mode. Use **Copy** in the notebook to copy a saved reply template and paste it into any chat.
+- Use the **Notebook** button in the header or `Ctrl+Alt+N` to minimize the notebook or return to the same note. Choose **В панель** to place it beside a website in the grid. You can move it back to a separate window.
 - Added live tab reordering, transfer between panes and windows, tear-off and return to the grid. Tabs keep their original profile and page state during moves.
 - Kept tabs visible when hiding URLs. Added compact and detached window controls.
 - Added independent timers for original or current addresses, editable URLs and pause. Timed navigation avoids form resubmission.

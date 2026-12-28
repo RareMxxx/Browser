@@ -25,7 +25,7 @@ public partial class BrowserPane
         if (_index == index && Map.Children.Count == _state.Count) return;
         _index = index;
         Hint.Text = $"Alt + {index + 1}";
-        AutomationProperties.SetName(Search, $"Страница {index + 1}, адрес или запрос");
+        AutomationProperties.SetName(Search, _state.Count == 1 ? "Адрес или поиск в Google" : $"Страница {index + 1}, адрес или запрос");
         AutomationProperties.SetAutomationId(Search, $"Search{index + 1}");
         AutomationProperties.SetAutomationId(Location, $"Location{index + 1}");
         int scene = index % 4;
@@ -62,13 +62,26 @@ public partial class BrowserPane
         UpdateStrip();
     }
 
+    private void UpdateStripVisibility()
+    {
+        // The caption represents the only page. In compact mode this strip also hosts the URL toggle.
+        InnerStrip.Visibility = !Detached && _state.SinglePage && CompactAddresses.Visibility != Visibility.Visible
+            ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void UpdateButtons()
     {
         static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+        UpdateStripVisibility();
+        bool single = _state.Count == 1 && !Detached;
+        StartGrip.Visibility = PageGrip.Visibility = Show(!single);
+        StartProfile.Visibility = Show(single && ActiveProfile > 0);
+        StartProfile.Content = ProfileName;
+        SearchBox.MaxWidth = single ? 580 : 390;
         bool roomy = ActualWidth >= 350;
         Label.Text = (IsTabWindow ? "Вкладка" : $"Страница {_index + 1}") + (ActiveProfile == 0 ? "" :
             ActualWidth < 260 ? $" · P{ActiveProfile}" : $" · {ProfileName}");
-        HintBox.Visibility = Show(!IsTabWindow && ActualWidth >= (ActiveProfile > 0 ? 338 : 225));
+        HintBox.Visibility = Show(!single && !IsTabWindow && ActualWidth >= (ActiveProfile > 0 ? 338 : 225));
         SearchBox.Margin = new Thickness(16, ActualHeight < 155 ? 30 : 0, 16, 0);
         ProfileLabel.Visibility = Show(ActiveProfile > 0);
         ProfileLabel.ToolTip = ProfileName;

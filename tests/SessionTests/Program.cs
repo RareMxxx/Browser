@@ -67,6 +67,20 @@ static void CheckSettings()
     Check(Read("""{"Tabs":[null,{"Name":"Работа"}]}""").Tabs.Single().Name == "Работа",
         "Keep usable workspaces in a partially malformed list");
     Check(new BrowserSession().DividerSize == 8, "Default divider size");
+    Check(Read("""{"Tabs":[{"Name":"Сетка","Urls":["","","","https://four.example/"]}]}""").Tabs.Single()
+        is { Count: 4, Header: "Сетка", SinglePage: false, Urls: [_, _, _, "https://four.example/", ..] },
+        "Legacy sessions without Count keep their original four-pane layout");
+    var single = WorkspaceState.NewTab("Работа");
+    single.Options[0].InnerTabs.Add(new() { Url = "https://site.example/" });
+    Check(single is { Count: 1, SinglePage: true, Header: "site.example" }, "New tab follows host until title arrives");
+    single.Options[0].InnerTabs[0].Title = "Новости";
+    Check(single.Snapshot().Header == "Новости", "Title survives restart");
+    single.Options[0].InnerTabs.Add(new());
+    Check(!single.SinglePage && single.Header == "Работа", "Inner tabs keep the workspace heading");
+    single.Options[0].InnerTabs.RemoveAt(1);
+    single.FollowPageTitle = false;
+    single.Name = "Архив";
+    Check(single.Snapshot().Header == "Архив", "Renamed single tab keeps its own title");
     foreach (var (size, expected) in new[] { (-1, 1), (1, 1), (7, 7), (16, 16), (90, 16) })
         Check(Read($$"""{"Tabs":[{}],"DividerSize":{{size}}}""").DividerSize == expected, "Clamp divider size");
 
@@ -124,6 +138,7 @@ static void CheckInnerTabs(string file)
     var session = new BrowserSession { SideButtons = true, AutoUpdate = true, DividerSize = 11 };
     session.Keys["inner"] = "Ctrl+Alt+Y";
     var tab = session.Tabs[0];
+    tab.Count = 4;
     tab.Name = "Работа";
     tab.SyncScroll = true;
     tab.Urls[0] = second;
@@ -209,7 +224,7 @@ try
     CheckRecovery(directory.FullName);
     CheckInnerTabs(Path.Combine(directory.FullName, "inner.json"));
     var session = BrowserSession.Load(file);
-    Check(session.Tabs.Count == 1 && session.Tabs[0].Count == 4 &&
+    Check(session.Tabs.Count == 1 && session.Tabs[0] is { Count: 1, Header: "Новая вкладка", SinglePage: true } &&
         session.Tabs[0].Urls.Length == 6 && session.Tabs[0].Urls.All(string.IsNullOrEmpty), "First run");
     const string site = "https://work.example/app";
     const string ad = "https://a.b.doubleclick.net/banner";

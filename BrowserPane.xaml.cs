@@ -48,6 +48,7 @@ public partial class BrowserPane : UserControl, IDisposable
         Detached = IsTabWindow;
         Options = window?.Options ?? state.Options[index];
         InitInner();
+        InitSuggestions();
         _library.BookmarksChanged += UpdateButtons;
         SetPosition(index);
         _refresh.Tick += RefreshTick;
@@ -62,6 +63,8 @@ public partial class BrowserPane : UserControl, IDisposable
     {
         Loaded -= Restore;
         if (Url.Length > 0 && _view == null) Navigate(Url);
+        else if (Empty && _state.SinglePage && !Detached && IsVisible && Keyboard.FocusedElement is not TextBox)
+            EditAddress();
         SyncRefresh();
     }
 
@@ -78,6 +81,7 @@ public partial class BrowserPane : UserControl, IDisposable
     internal void HideBar(bool hide)
     {
         _hidden = hide;
+        UpdateStripVisibility();
         Bar.Visibility = hide ? Visibility.Collapsed : Visibility.Visible;
         CompactAddresses.ToolTip = (hide ? "Показать" : "Скрыть") + $" адресные строки ({KeyHint("bars")})";
     }
@@ -150,7 +154,7 @@ public partial class BrowserPane : UserControl, IDisposable
         else if (e.Key == Key.Escape)
         {
             if (_view != null) _view.Focus();
-            else Search.Clear();
+            else SetFields(Url, "");
             e.Handled = true;
         }
     }
@@ -170,7 +174,8 @@ public partial class BrowserPane : UserControl, IDisposable
     {
         if (_disposed) return;
         ActiveTab.Placeholder = false;
-        Url = Location.Text = uri;
+        Url = uri;
+        SetFields(uri);
         Page.Visibility = Visibility.Visible;
         if (takeFocus) Viewport.Focus();
         Start.Visibility = Visibility.Collapsed;
@@ -427,6 +432,7 @@ public partial class BrowserPane : UserControl, IDisposable
     {
         if (_disposed) return;
         CancelTabDrag();
+        CloseSuggestions();
         _disposed = true;
         _refresh.Stop();
         _refresh.Tick -= RefreshTick;

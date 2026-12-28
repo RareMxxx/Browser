@@ -48,7 +48,7 @@
         <RowDefinition/>
       </Grid.RowDefinitions>
       <DockPanel x:Name="Bar" Height="36" Margin="3,0" LostKeyboardFocus="Bar_Blur">
-        <Border Width="21" Background="Transparent" Cursor="SizeAll" MouseLeftButtonDown="Grip_Down"
+        <Border x:Name="PageGrip" Width="21" Background="Transparent" Cursor="SizeAll" MouseLeftButtonDown="Grip_Down"
                 ToolTip="Перетащите для обмена панелями. Двойной щелчок — развернуть или вернуть">
           <Path Fill="#A9B2C4" HorizontalAlignment="Center" VerticalAlignment="Center"
                 Data="M0,0h2v2h-2Z M5,0h2v2h-2Z M0,5h2v2h-2Z M5,5h2v2h-2Z M0,10h2v2h-2Z M5,10h2v2h-2Z"/>
@@ -60,7 +60,7 @@
         <Button x:Name="Expand" DockPanel.Dock="Right" Content="&#xE8A7;" Click="Expand_Click" ToolTip="Развернуть панель"/>
         <Button x:Name="Audio" DockPanel.Dock="Right" Content="&#xE767;" Click="Audio_Click" Visibility="Collapsed"/>
         <Button x:Name="Pin" DockPanel.Dock="Right" Content="&#xE718;" Click="Pin_Click" ToolTip="Закрепить при запуске"/>
-        <Border Style="{StaticResource Field}" Margin="3,4">
+        <Border x:Name="AddressField" Style="{StaticResource Field}" Margin="3,4">
           <DockPanel>
             <Button x:Name="Favorite" DockPanel.Dock="Right" Focusable="False" Content="&#xE734;" FontSize="13" Height="26"
                     Click="Favorite_Click" ToolTip="Добавить в закладки (Ctrl+D)"/>
@@ -80,7 +80,7 @@
     </Grid>
     <Border x:Name="Start" Grid.Row="1" CornerRadius="10">
       <Grid>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,11"
+        <StackPanel x:Name="StartGrip" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,11"
                     Background="Transparent" MouseLeftButtonDown="Grip_Down" Cursor="SizeAll"
                     ToolTip="Перетащите для обмена панелями. Двойной щелчок — развернуть или вернуть">
           <Grid x:Name="Map" Width="18" Height="18" VerticalAlignment="Center"/>
@@ -89,6 +89,9 @@
             <TextBlock x:Name="Hint" FontSize="11" Foreground="#DAE1EA"/>
           </Border>
         </StackPanel>
+        <Button x:Name="StartProfile" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,9"
+                Background="#A0141B27" Foreground="{StaticResource Mint}" Padding="10,0"
+                FontFamily="Segoe UI" FontSize="13" Visibility="Collapsed" Click="Menu_Click" ToolTip="Профиль"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,8,0">
           <Button x:Name="StartMenu" Content="&#xE712;" Click="Menu_Click" Background="#26000000" ToolTip="Настройки панели"/>
         </StackPanel>
@@ -113,7 +116,7 @@
                   </Style>
                 </TextBlock.Style>
               </TextBlock>
-              <TextBox x:Name="Search" FontSize="14" KeyDown="Input_KeyDown"/>
+              <TextBox x:Name="Search" FontSize="14" KeyDown="Input_KeyDown" AutomationProperties.Name="Адрес или поиск в Google"/>
             </Grid>
           </DockPanel>
         </Border>
@@ -121,5 +124,84 @@
                    Margin="8,80,8,0" Background="#D01B202A" TextWrapping="Wrap" Visibility="Collapsed" Padding="8,3"/>
       </Grid>
     </Border>
+    <Popup x:Name="Suggestions" Placement="Bottom" VerticalOffset="5" AllowsTransparency="True"
+           StaysOpen="True" Focusable="False">
+      <Border Background="#161F2B" CornerRadius="12" BorderBrush="#465563" BorderThickness="1" Padding="5">
+        <DockPanel>
+          <CheckBox x:Name="LiveSearch" DockPanel.Dock="Bottom" Foreground="#C3D0DF" FontSize="12"
+                    FontFamily="Segoe UI" Margin="10,4,10,5" Focusable="False" Cursor="Hand"
+                    Click="ToggleLiveSearch" ToolTipService.InitialShowDelay="300"
+                    ToolTip="Если включить, Google будет получать поисковые запросы по мере ввода во всех панелях.">
+            <CheckBox.Template>
+              <ControlTemplate TargetType="CheckBox">
+                <Border BorderThickness="0,1,0,0" BorderBrush="#293847" Padding="0,9,0,0" Background="Transparent">
+                  <DockPanel>
+                    <Border x:Name="Track" DockPanel.Dock="Right" Width="29" Height="16" CornerRadius="8"
+                            Background="#425060" Margin="10,0,0,0" VerticalAlignment="Center">
+                      <Ellipse x:Name="Thumb" Width="10" Height="10" Margin="3,0"
+                               Fill="#CBD6E1" HorizontalAlignment="Left"/>
+                    </Border>
+                    <ContentPresenter VerticalAlignment="Center"/>
+                  </DockPanel>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsChecked" Value="True">
+                    <Setter TargetName="Track" Property="Background" Value="{StaticResource Mint}"/>
+                    <Setter TargetName="Thumb" Property="Fill" Value="#14352E"/>
+                    <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                  </Trigger>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="White"/>
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </CheckBox.Template>
+            <TextBlock Text="Отправлять текст в Google для подсказок" TextWrapping="Wrap"/>
+          </CheckBox>
+          <ListBox x:Name="Choices" BorderThickness="0" Background="Transparent" Focusable="False"
+                   AutomationProperties.Name="Подсказки поиска" MaxHeight="252"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   PreviewMouseLeftButtonDown="ChooseSuggestion">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem">
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="ToolTip" Value="{Binding Completion}"/>
+                <Setter Property="AutomationProperties.Name" Value="{Binding Text}"/>
+                <Setter Property="Template">
+                  <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                      <Border x:Name="Bg" CornerRadius="7" Background="Transparent" Height="36" Padding="10,0">
+                        <Grid VerticalAlignment="Center">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="26"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto" MaxWidth="125"/>
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Text="{Binding Icon}" VerticalAlignment="Center" Foreground="{StaticResource Mint}"
+                                     FontSize="14" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+                          <TextBlock Grid.Column="1" Text="{Binding Text}" TextTrimming="CharacterEllipsis"
+                                     Foreground="#F1F5FC" VerticalAlignment="Center" FontFamily="Segoe UI" FontSize="14"/>
+                          <TextBlock Grid.Column="2" Margin="10,0,0,0" Text="{Binding Hint}" TextTrimming="CharacterEllipsis"
+                                     Foreground="#AABBCD" VerticalAlignment="Center" FontFamily="Segoe UI" FontSize="12"/>
+                        </Grid>
+                      </Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                          <Setter TargetName="Bg" Property="Background" Value="#2C3949"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                          <Setter TargetName="Bg" Property="Background" Value="#244844"/>
+                        </Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Setter.Value>
+                </Setter>
+              </Style>
+            </ListBox.ItemContainerStyle>
+          </ListBox>
+        </DockPanel>
+      </Border>
+    </Popup>
   </Grid>
 </UserControl>
