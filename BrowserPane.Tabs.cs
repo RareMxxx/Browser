@@ -99,7 +99,7 @@ public partial class BrowserPane
         ReleaseView(tab);
         _tabs.RemoveAt(index);
         Options.InnerTabs.RemoveAt(index);
-        if (IsPinned && Options.Pin == tab.State.Url && _tabs.All(t => t.State.Url != Options.Pin))
+        if (IsPinned && (tab.State.StartupTab || Options.Pin == tab.State.Url && _tabs.All(t => t.State.Url != Options.Pin)))
             Options.Pin = "";
         if (index < Options.SelectedInner) Options.SelectedInner--;
         if (selected)
@@ -173,12 +173,6 @@ public partial class BrowserPane
     private void UpdateStrip()
     {
         InnerHeaders.Children.Clear();
-        InnerStrip.Visibility = _tabs.Count > 1 && !_hidden ? Visibility.Visible : Visibility.Collapsed;
-        if (_tabs.Count == 1)
-        {
-            ActiveTab.Label = null;
-            return;
-        }
         foreach (var tab in _tabs)
         {
             bool selected = tab == ActiveTab;
@@ -186,6 +180,7 @@ public partial class BrowserPane
                 FontSize = 12, Margin = new(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                 Foreground = selected ? (Brush)FindResource("Mint") : Brushes.LightGray };
             var close = new Button { Content = "\uE711", MinWidth = 22, Height = 21, FontSize = 9,
+                Visibility = _tabs.Count == 1 ? Visibility.Collapsed : Visibility.Visible,
                 ToolTip = $"Закрыть вкладку в панели ({KeyHint("closeInner")})" };
             close.Click += (_, _) => CloseInner(tab);
             var row = new DockPanel();

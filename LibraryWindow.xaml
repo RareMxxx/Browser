@@ -108,8 +108,7 @@
         <TextBlock Margin="0,10,0,0" Style="{StaticResource Meta}" TextWrapping="Wrap"
                    Text="Устанавливайте расширения только из доверенных папок. Они могут читать данные открытых сайтов."/>
       </StackPanel>
-      <TextBlock DockPanel.Dock="Bottom" x:Name="Warning" Foreground="#FFB391" TextWrapping="Wrap"
-                 Text="Не удалось сохранить библиотеку. Проверьте права на папку L1Browser." Margin="0,8,0,0"/>
+      <TextBlock DockPanel.Dock="Bottom" x:Name="Warning" Foreground="#FFB391" TextWrapping="Wrap" Margin="0,8,0,0"/>
       <Grid>
         <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Foreground="White"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">

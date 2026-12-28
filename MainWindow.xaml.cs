@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private Workspace Current => _loaded[_session.Tabs[_session.SelectedTab]];
     private WorkspaceState CurrentState => _session.Tabs[_session.SelectedTab];
     private bool HideChrome => (_session.AutoHide || _full) && !_revealed;
+    private bool BarsHidden => _session.HideAddresses || (HideChrome && !_session.KeepAddressesInFocus);
 
     // WebView2 has a native child HWND. WPF mouse coordinates can be stale over it.
     [DllImport("user32.dll")]
@@ -65,8 +66,8 @@ public partial class MainWindow : Window
     private void SaveSoon()
     {
         if (_closing) return;
-        _save.Stop();
-        _save.Start();
+        // A fast-changing title must not keep delaying the write indefinitely.
+        if (!_save.IsEnabled) _save.Start();
         UpdateDiagram();
     }
 
@@ -101,7 +102,7 @@ public partial class MainWindow : Window
             _loaded.Add(state, selected);
             Pages.Children.Add(selected);
         }
-        selected.HideBars(HideChrome || _session.HideAddresses);
+        selected.HideBars(BarsHidden, HideChrome);
         selected.Visibility = Visibility.Visible;
         Tabs.ScrollIntoView(state);
         RefreshAnalysisSource();
@@ -180,23 +181,33 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void FitCaption(object sender, SizeChangedEventArgs e) => UpdateAddressLabel();
+
+    private void UpdateAddressLabel()
+    {
+        bool compact = Caption.ActualWidth is > 0 and < 840;
+        Eye.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        AddressAction.Text = compact ? "URL" : _session.HideAddresses ? "Показать URL" : "Скрыть URL";
+    }
+
     private void UpdateBars()
     {
         bool hidden = _session.HideAddresses;
+        UpdateAddressLabel();
         Addresses.ToolTip = (hidden ? "Показать" : "Скрыть") + $" адресные строки ({ShortcutName("bars")})";
         AddWorkspace.ToolTip = $"Новая вкладка ({ShortcutName("new")})";
         Tabs.Tag = $"Закрыть вкладку ({ShortcutName("close")})";
         RestorePane.ToolTip = $"Вернуть сетку ({ShortcutName("expand")})";
         FullScreen.ToolTip = $"На весь экран ({ShortcutName("full")}) · Выход — Esc";
-        Analyze.ToolTip = $"Анализ страницы или области ({ShortcutName("analysis")})";
+        Analyze.ToolTip = $"ИИ-ассистент ({ShortcutName("analysis")})";
         Eye.Text = hidden ? "\uED1A" : "\uE7B3";
-        Addresses.Background = hidden ? Brushes.Transparent : new SolidColorBrush(Color.FromRgb(34, 53, 53));
-        Addresses.Foreground = hidden ? Brushes.LightGray : (Brush)FindResource("Mint");
+        Addresses.Background = hidden ? new SolidColorBrush(Color.FromRgb(39, 54, 72)) : new SolidColorBrush(Color.FromRgb(34, 53, 53));
+        Addresses.Foreground = hidden ? Brushes.LightBlue : (Brush)FindResource("Mint");
         Caption.Visibility = HideChrome ? Visibility.Collapsed : Visibility.Visible;
         Pages.Margin = HideChrome ? new Thickness(0) : new Thickness(8, 0, 8, 8);
         if (!_full) _chrome.CaptionHeight = HideChrome ? 0 : 40;
         _edge.IsEnabled = _full || _session.AutoHide;
-        Current.HideBars(hidden || HideChrome);
+        Current.HideBars(BarsHidden, HideChrome);
         UpdateShield();
     }
 
@@ -225,9 +236,11 @@ public partial class MainWindow : Window
         UpdateBars();
     }
 
-    private void ToggleAddresses()
+    internal void ToggleAddresses()
     {
-        _session.HideAddresses = !_session.HideAddresses;
+        bool show = BarsHidden;
+        _session.HideAddresses = !show;
+        _session.KeepAddressesInFocus = show && (_full || _session.AutoHide);
         UpdateBars();
         SaveSoon();
     }
@@ -263,6 +276,7 @@ public partial class MainWindow : Window
             "prevInner" => () => pane.CycleInner(-1),
             "nextInner" => () => pane.CycleInner(1),
             "address" => pane.EditAddress,
+            "bars" => pane.Detached ? pane.ToggleDetachedAddresses : ToggleAddresses,
             "pin" => pane.TogglePin,
             "mute" => pane.ToggleMute,
             "bookmark" => pane.ToggleBookmark,
@@ -317,7 +331,6 @@ public partial class MainWindow : Window
             "downloads" => () => ShowLibrary(2),
             "bookmarks" => () => ShowLibrary(0),
             "hide" => ToggleAutoHide,
-            "bars" => ToggleAddresses,
             "new" => () => AddTab(),
             "close" => () => CloseTab(CurrentState),
             "restore" => () => { if (_closed.TryPop(out var tab)) AddTab(restored: tab); },

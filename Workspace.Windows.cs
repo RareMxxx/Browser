@@ -82,7 +82,7 @@ public partial class Workspace
             slot.Children.Clear();
             slot.Children.Add(pane);
             pane.SetExpanded(false);
-            pane.HideBar(_hidden);
+            ApplyBars(pane);
             RefreshSleep();
             RefreshScroll();
         };
@@ -93,7 +93,7 @@ public partial class Workspace
         slot.Children.Add(placeholder);
         pane.Detached = true;
         pane.SetExpanded(false);
-        pane.HideBar(false);
+        pane.ApplyDetachedAddresses();
         frame.Children.Add(pane);
         IsExpanded = false;
         int next = _panes.FindIndex(0, _state.Count, p => !p.Detached);
@@ -116,10 +116,7 @@ public partial class Workspace
     {
         var button = (Button)sender;
         var host = Window.GetWindow(button);
-        var pane = _floating.First(entry => entry.Value == host).Key;
-        bool hide = pane.Bar.Visibility == Visibility.Visible;
-        pane.HideBar(hide);
-        button.Content = hide ? "\uED1A" : "\uE7B3";
+        _floating.FirstOrDefault(entry => entry.Value == host).Key?.ToggleDetachedAddresses();
     }
 
     private void FloatMinimize(object sender, RoutedEventArgs e) =>

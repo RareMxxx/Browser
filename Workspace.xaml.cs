@@ -20,6 +20,7 @@ public partial class Workspace : UserControl, IDisposable
     private int _active;
     private int _drag = -1;
     private bool _hidden;
+    private bool _compact;
     private bool _disposed;
 
     internal Workspace(WorkspaceState state, Action changed, Action<string, int> openTab,
@@ -79,7 +80,7 @@ public partial class Workspace : UserControl, IDisposable
         pane.SendToPane += SendToPane;
         pane.PageReady += InvalidateScroll;
         pane.DragRequested += () => BeginSwap(pane);
-        pane.HideBar(_hidden);
+        ApplyBars(pane);
         return pane;
     }
 
@@ -100,10 +101,17 @@ public partial class Workspace : UserControl, IDisposable
         Active.EditAddress();
     }
 
-    internal void HideBars(bool hide)
+    private void ApplyBars(BrowserPane pane)
+    {
+        pane.CompactAddresses.Visibility = _compact ? Visibility.Visible : Visibility.Collapsed;
+        pane.HideBar(_hidden);
+    }
+
+    internal void HideBars(bool hide, bool compact = false)
     {
         _hidden = hide;
-        foreach (var pane in _panes.Where(p => !p.Detached)) pane.HideBar(hide);
+        _compact = compact;
+        foreach (var pane in _panes.Where(p => !p.Detached)) ApplyBars(pane);
     }
 
     internal void RefreshSleep()

@@ -51,7 +51,11 @@ internal partial class LibraryWindow : Window
         Activate();
     }
 
-    internal void UpdateSaveStatus() => Warning.Visibility = _library.WriteFailed ? Visibility.Visible : Visibility.Collapsed;
+    internal void UpdateSaveStatus()
+    {
+        Warning.Text = _library.StorageWarning ?? "";
+        Warning.Visibility = Warning.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void SelectSection(object sender, RoutedEventArgs e) => ChangeSection(Tabs.Children.IndexOf((Button)sender));
 

@@ -79,7 +79,25 @@ public partial class BrowserPane : UserControl, IDisposable
     {
         _hidden = hide;
         Bar.Visibility = hide ? Visibility.Collapsed : Visibility.Visible;
-        InnerStrip.Visibility = !hide && _tabs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        CompactAddresses.ToolTip = (hide ? "Показать" : "Скрыть") + $" адресные строки ({KeyHint("bars")})";
+    }
+
+    private void CompactAddresses_Click(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is MainWindow main) main.ToggleAddresses();
+    }
+
+    internal void ApplyDetachedAddresses()
+    {
+        CompactAddresses.Visibility = Visibility.Collapsed;
+        HideBar(Options.HideDetachedAddresses ?? _session.HideAddresses);
+    }
+
+    internal void ToggleDetachedAddresses()
+    {
+        Options.HideDetachedAddresses = !_hidden;
+        ApplyDetachedAddresses();
+        Changed?.Invoke();
     }
 
     internal void EditAddress()
@@ -90,7 +108,6 @@ public partial class BrowserPane : UserControl, IDisposable
             Search.SelectAll();
             return;
         }
-        if (_tabs.Count > 1) InnerStrip.Visibility = Visibility.Visible;
         Bar.Visibility = Visibility.Visible;
         Location.Focus();
         Location.SelectAll();
@@ -119,7 +136,7 @@ public partial class BrowserPane : UserControl, IDisposable
             Location.Text = Url;
             Location.ScrollToHome();
             UpdateButtons();
-            if (_hidden && !Bar.IsKeyboardFocusWithin && !InnerStrip.IsKeyboardFocusWithin) HideBar(true);
+            if (_hidden && !Bar.IsKeyboardFocusWithin) HideBar(true);
         }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
@@ -345,6 +362,7 @@ public partial class BrowserPane : UserControl, IDisposable
     {
         ReleaseView(ActiveTab);
         Options.Pin = "";
+        foreach (var tab in _tabs) tab.State.StartupTab = false;
         Options.RefreshSeconds = 0;
         Url = "";
         ActiveTab.Draft = "";

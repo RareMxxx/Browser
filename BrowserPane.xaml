@@ -23,7 +23,10 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition/>
     </Grid.RowDefinitions>
-    <DockPanel x:Name="InnerStrip" Height="29" Background="#131821" Visibility="Collapsed">
+    <DockPanel x:Name="InnerStrip" Height="29" Background="#131821">
+      <Button x:Name="CompactAddresses" DockPanel.Dock="Right" FontFamily="Segoe UI" Height="24" FontSize="11"
+              Foreground="{StaticResource Mint}" Visibility="Collapsed" Content="URL" Padding="5,0"
+              Click="CompactAddresses_Click" AutomationProperties.AutomationId="CompactAddresses"/>
       <Button x:Name="InnerPlus" DockPanel.Dock="Right" Content="&#xE710;" FontSize="11" Height="24"
               Click="NewInner_Click" ToolTip="Новая вкладка в панели"/>
       <ScrollViewer x:Name="InnerScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"

@@ -70,7 +70,7 @@ public partial class BrowserPane
         Label.Text = $"Страница {_index + 1}" + (Options.Profile == 0 ? "" :
             ActualWidth < 260 ? $" · P{Options.Profile}" : $" · {ProfileName}");
         HintBox.Visibility = Show(ActualWidth >= (Options.Profile > 0 ? 338 : 225));
-        SearchBox.Margin = new Thickness(16, _tabs.Count > 1 && ActualHeight < 155 ? 30 : 0, 16, 0);
+        SearchBox.Margin = new Thickness(16, ActualHeight < 155 ? 30 : 0, 16, 0);
         ProfileLabel.Visibility = Show(Options.Profile > 0);
         ProfileLabel.ToolTip = ProfileName;
         ProfileLabel.Content = Options.Profile;
@@ -89,8 +89,7 @@ public partial class BrowserPane
         ZoomLabel.Visibility = Show(Percent != 100 && ActualWidth >= 410);
         ZoomLabel.Content = $"{Percent}%";
         Favorite.Visibility = Show(ActualWidth >= 460);
-        NewPage.Visibility = Show(_tabs.Count == 1 && ActualWidth >= 390);
-        StartPlus.Visibility = Show(_tabs.Count == 1 && ActualWidth >= 300);
+        NewPage.Visibility = StartPlus.Visibility = Visibility.Collapsed;
         StartPlus.ToolTip = NewPage.ToolTip = InnerPlus.ToolTip = $"Новая вкладка в панели ({KeyHint("inner")})";
         if (!Location.IsKeyboardFocused)
         {
@@ -136,6 +135,7 @@ public partial class BrowserPane
     private void SetPin(string url)
     {
         Options.Pin = url;
+        foreach (var tab in _tabs) tab.State.StartupTab = url.Length > 0 && tab == ActiveTab;
         UpdateButtons();
         Changed?.Invoke();
     }

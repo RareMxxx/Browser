@@ -102,6 +102,7 @@ public partial class MainWindow
         _session.SideButtons = restored.SideButtons;
         _session.AutoHide = restored.AutoHide;
         _session.HideAddresses = restored.HideAddresses;
+        _session.KeepAddressesInFocus = restored.KeepAddressesInFocus;
         _session.SleepInactive = restored.SleepInactive;
         _session.DividerSize = restored.DividerSize;
         _session.Layouts = restored.Layouts;

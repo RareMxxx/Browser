@@ -14,6 +14,7 @@ internal sealed class BrowserSession
     public List<WorkspaceState> Tabs { get; set; } = [new()];
     public int SelectedTab { get; set; }
     public bool HideAddresses { get; set; }
+    public bool KeepAddressesInFocus { get; set; }
     public bool AutoHide { get; set; }
     public bool SleepInactive { get; set; } = true;
     public bool BlockAds { get; set; }
@@ -103,6 +104,7 @@ internal sealed class BrowserSession
 
 internal sealed class InnerTab
 {
+    public bool StartupTab { get; set; }
     public string Url { get; set; } = "";
     public string Title { get; set; } = "";
     public double ScrollX { get; set; }
@@ -126,6 +128,7 @@ internal sealed class PaneOptions
     public double Zoom { get; set; } = 1;
     public int Profile { get; set; }
     public bool Muted { get; set; }
+    public bool? HideDetachedAddresses { get; set; }
     public int RefreshSeconds { get; set; }
 
     internal void Normalize()
@@ -210,16 +213,31 @@ internal sealed class WorkspaceState : LayoutPreset
             pane.Normalize();
             var address = Address.WebUri(saved.ElementAtOrDefault(i))?.AbsoluteUri ?? "";
             if (pane.InnerTabs.Count == 0) pane.InnerTabs.Add(new InnerTab { Url = address });
-            if (startup && pane.Pin.Length != 0)
+            // A redirect changes Url. Remember which tab owns a pin across restarts.
+            int pinned = pane.InnerTabs.FindIndex(t => t.StartupTab);
+            if (pinned < 0 && pane.Pin.Length != 0)
+                pinned = pane.InnerTabs.FindIndex(t => t.Url == pane.Pin);
+            if (pinned < 0 && pane.InnerTabs.Count == 1) pinned = 0;
+            foreach (var t in pane.InnerTabs) t.StartupTab = false;
+            if (pane.Pin.Length != 0)
             {
-                int pinned = pane.InnerTabs.FindIndex(t => t.Url == pane.Pin);
-                if (pinned >= 0) pane.SelectedInner = pinned;
-                else if (pane.InnerTabs.Count > 1)
+                if (startup && pinned < 0)
                 {
                     pane.InnerTabs.Insert(0, new InnerTab { Url = pane.Pin });
-                    pane.SelectedInner = 0;
+                    pinned = 0;
                 }
-                else pane.InnerTabs[pane.SelectedInner] = new InnerTab { Url = pane.Pin };
+                if (pinned >= 0) pane.InnerTabs[pinned].StartupTab = true;
+                if (startup)
+                {
+                    pane.SelectedInner = pinned;
+                    var target = pane.InnerTabs[pinned];
+                    if (target.Url != pane.Pin)
+                    {
+                        target.Url = pane.Pin;
+                        target.ScrollX = target.ScrollY = 0;
+                        target.Title = "";
+                    }
+                }
             }
             Urls[i] = pane.InnerTabs[pane.SelectedInner].Url;
         }

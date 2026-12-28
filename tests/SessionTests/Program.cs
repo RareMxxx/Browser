@@ -169,6 +169,16 @@ static void CheckInnerTabs(string file)
         "Cold start adds a missing pin without losing other inner tabs");
     Check(reopened.Save(file) && BrowserSession.Load(file).Tabs[0].Options[3].InnerTabs.Count == 3,
         "Repeated startup does not accumulate duplicate pins");
+    added.InnerTabs[added.SelectedInner].Url = "https://work.example/after-redirect";
+    added.HideDetachedAddresses = true;
+    reopened.KeepAddressesInFocus = true;
+    Check(reopened.Save(file), "Save after a redirect");
+    var afterRedirect = BrowserSession.Load(file);
+    var restoredPin = afterRedirect.Tabs[0].Options[3];
+    Check(afterRedirect.KeepAddressesInFocus && restoredPin.HideDetachedAddresses == true,
+        "Detached address preference and compact mode survive restart");
+    Check(restoredPin.InnerTabs.Count == 3 && restoredPin.InnerTabs.Count(t => t.StartupTab) == 1 &&
+        restoredPin.InnerTabs[restoredPin.SelectedInner].Url == pin, "Redirect must not duplicate the startup tab");
 }
 
 foreach (var (input, expected) in new (string, string?)[]

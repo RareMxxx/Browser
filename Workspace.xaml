@@ -7,7 +7,9 @@
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Height="40" Margin="6,0">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
-            <Button Content="&#xE7B3;" Click="FloatAddresses" ToolTip="Показать или скрыть адрес"/>
+            <Button Content="URL" FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold" Padding="10,0"
+                    Foreground="{StaticResource Mint}" Background="#223535" AutomationProperties.AutomationId="FloatAddresses"
+                    Click="FloatAddresses" ToolTip="Показать или скрыть адресную строку"/>
             <Button Content="&#xE921;" Click="FloatMinimize" ToolTip="Свернуть" FontSize="11" Width="36"/>
             <Button Content="&#xE922;" Click="FloatMaximize" ToolTip="Развернуть или восстановить" FontSize="11" Width="36"/>
             <Button Content="&#xE8BB;" Click="FloatReturn" ToolTip="Вернуть в сетку (Alt+F4)" FontSize="11" Width="36"/>

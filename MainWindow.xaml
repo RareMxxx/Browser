@@ -40,7 +40,7 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition/>
     </Grid.RowDefinitions>
-    <Grid x:Name="Caption" Height="48">
+    <Grid x:Name="Caption" Height="48" SizeChanged="FitCaption">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="*"/>
@@ -81,7 +81,7 @@
                 WindowChrome.IsHitTestVisibleInChrome="True"/>
       </Grid>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,5,0" WindowChrome.IsHitTestVisibleInChrome="True">
-        <TextBlock x:Name="SaveWarning" Foreground="#FFB391" Text="Не сохранено" VerticalAlignment="Center"
+        <TextBlock x:Name="SaveWarning" Foreground="#FFB391" Text="!" FontWeight="Bold" Margin="4,0" VerticalAlignment="Center"
                    ToolTip="Не удалось записать сеанс в папку L1Browser" Visibility="Collapsed"/>
         <Button x:Name="RestorePane" Width="34" Content="&#xE923;" ToolTip="Вернуть сетку (Ctrl+Enter)"
                 Visibility="Collapsed" Click="RestorePane_Click" Foreground="{StaticResource Mint}"/>
@@ -94,10 +94,12 @@
             <TextBlock Text="&#xE70D;" FontSize="10" VerticalAlignment="Center" Margin="6,0,0,0"/>
           </StackPanel>
         </Button>
-        <Button x:Name="Addresses" Click="Addresses_Click" Margin="4,0" Padding="10,0">
+        <Button x:Name="Addresses" Click="Addresses_Click" Margin="4,0" Padding="9,0"
+                AutomationProperties.AutomationId="ToggleAddresses">
           <StackPanel Orientation="Horizontal">
-            <TextBlock x:Name="Eye" Text="&#xE7B3;" VerticalAlignment="Center"/>
-            <TextBlock Text="Адреса" FontFamily="Segoe UI" FontSize="13" VerticalAlignment="Center" Margin="7,0,0,1"/>
+            <TextBlock x:Name="Eye" Text="&#xE7B3;" VerticalAlignment="Center" Margin="0,0,7,0"/>
+            <TextBlock x:Name="AddressAction" FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold"
+                       VerticalAlignment="Center" Margin="0,0,0,1"/>
           </StackPanel>
         </Button>
         <Button x:Name="Analyze" Click="Analysis_Click" Padding="9,0" Margin="0,0,3,0"

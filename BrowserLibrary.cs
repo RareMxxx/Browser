@@ -20,57 +20,88 @@ internal sealed class BrowserLibrary
     private readonly string _file = Path.Combine(App.DataFolder, "library.json");
     private readonly DispatcherTimer _write = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private readonly Dictionary<string, List<WeakReference<CoreWebView2>>> _profiles = new();
-    private readonly SavedLibrary _data;
+    private bool _retryRead;
+    private bool _preserveOriginal;
+    private string? _backup;
     private LibraryWindow? _window;
 
-    private sealed class SavedLibrary
-    {
-        public List<LibraryEntry> Bookmarks { get; set; } = [];
-        public List<LibraryEntry> History { get; set; } = [];
-    }
+    private sealed record SavedLibrary(List<LibraryEntry>? Bookmarks, List<LibraryEntry>? History);
 
-    internal List<LibraryEntry> Bookmarks => _data.Bookmarks;
-    internal List<LibraryEntry> History => _data.History;
+    internal List<LibraryEntry> Bookmarks { get; } = [];
+    internal List<LibraryEntry> History { get; } = [];
     internal ObservableCollection<LibraryDownload> Downloads { get; } = [];
     internal bool WriteFailed { get; private set; }
+    internal string? StorageWarning => _retryRead ? "Библиотека недоступна. При сохранении браузер попробует прочитать её снова."
+        : WriteFailed ? "Не удалось сохранить библиотеку. Проверьте права на папку L1Browser."
+        : _preserveOriginal ? "Библиотека повреждена. При сохранении браузер оставит копию исходного файла."
+        : _backup != null ? $"Копия повреждённой библиотеки сохранена рядом с library.json под именем {_backup}."
+        : null;
     internal event Action? BookmarksChanged;
 
     internal BrowserLibrary()
     {
-        _data = Load();
+        try { Load(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _retryRead = true; }
         _write.Tick += (_, _) => Save();
-        Application.Current.Exit += (_, _) => { if (_write.IsEnabled || WriteFailed) Save(); };
+        Application.Current.Exit += (_, _) =>
+        {
+            if (_write.IsEnabled || WriteFailed) Save();
+            foreach (var item in Downloads) item.Detach();
+        };
     }
 
-    private SavedLibrary Load()
+    private void Load()
     {
         try
         {
             using var stream = File.OpenRead(_file);
-            var data = JsonSerializer.Deserialize<SavedLibrary>(stream) ?? new();
-            data.Bookmarks ??= [];
-            data.History ??= [];
-            foreach (var list in new[] { data.Bookmarks, data.History })
-                list.RemoveAll(row => row?.Title == null || Address.WebUri(row.Url) == null);
-            if (data.History.Count > HistoryLimit)
-                data.History.RemoveRange(HistoryLimit, data.History.Count - HistoryLimit);
-            return data;
+            var data = JsonSerializer.Deserialize<SavedLibrary>(stream) ?? throw new JsonException();
+            Merge(Bookmarks, data.Bookmarks);
+            Merge(History, data.History);
+            if (History.Count > HistoryLimit) History.RemoveRange(HistoryLimit, History.Count - HistoryLimit);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { }
+        catch (JsonException) { _preserveOriginal = true; }
+
+        // A locked file may become readable after the user has already added new entries.
+        void Merge(List<LibraryEntry> current, List<LibraryEntry>? saved)
         {
-            return new();
+            if (saved == null) { _preserveOriginal = true; return; }
+            var seen = current.Select(row => row.Url).ToHashSet(StringComparer.Ordinal);
+            foreach (var row in saved)
+            {
+                if (row?.Title == null || Address.WebUri(row.Url) == null) _preserveOriginal = true;
+                else if (seen.Add(row.Url)) current.Add(row);
+            }
         }
     }
 
     private void Save()
     {
         _write.Stop();
-        string temporary = _file + ".tmp";
+        string temporary = _file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        bool retry = _retryRead;
         try
         {
             Directory.CreateDirectory(App.DataFolder);
-            using (var stream = File.Create(temporary)) JsonSerializer.Serialize(stream, _data);
-            File.Move(temporary, _file, overwrite: true);
+            if (retry)
+            {
+                Load();
+                _retryRead = false;
+            }
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
+            {
+                JsonSerializer.Serialize(stream, new SavedLibrary(Bookmarks, History));
+                stream.Flush(flushToDisk: true);
+            }
+            if (_preserveOriginal)
+            {
+                string backup = Path.ChangeExtension(temporary, ".bak");
+                File.Replace(temporary, _file, backup);
+                _backup = Path.GetFileName(backup);
+                _preserveOriginal = false;
+            }
+            else File.Move(temporary, _file, overwrite: true);
             WriteFailed = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -78,6 +109,11 @@ internal sealed class BrowserLibrary
             WriteFailed = true;
             try { File.Delete(temporary); }
             catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+        }
+        if (retry && !_retryRead)
+        {
+            BookmarksChanged?.Invoke();
+            _window?.RefreshPages();
         }
         _window?.UpdateSaveStatus();
     }
@@ -183,9 +219,29 @@ internal sealed class LibraryDownload : INotifyPropertyChanged
     internal LibraryDownload(CoreWebView2DownloadOperation operation)
     {
         _operation = operation;
-        operation.BytesReceivedChanged += Update;
-        operation.StateChanged += Update;
+        try
+        {
+            operation.BytesReceivedChanged += Update;
+            operation.StateChanged += Update;
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            Detach();
+            Status = "Загрузка недоступна";
+            return;
+        }
         Update(null, EventArgs.Empty);
+    }
+
+    internal void Detach()
+    {
+        if (_operation is not { } op) return;
+        _operation = null;
+        // The controller may already be closing. Try both even if one removal fails.
+        try { op.BytesReceivedChanged -= Update; }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException) { }
+        try { op.StateChanged -= Update; }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException) { }
     }
 
     private static string Size(double bytes) => bytes >= 1024 * 1024
@@ -211,16 +267,11 @@ internal sealed class LibraryDownload : INotifyPropertyChanged
                 _ when op.InterruptReason == CoreWebView2DownloadInterruptReason.UserCanceled => "Отменено",
                 _ => $"Прервано · {received}{total}"
             };
-            if (!Active)
-            {
-                op.BytesReceivedChanged -= Update;
-                op.StateChanged -= Update;
-                _operation = null;
-            }
+            if (!Active) Detach();
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException)
         {
-            _operation = null;
+            Detach();
             CanPause = CanResume = false;
             Status = "Загрузка недоступна";
         }
