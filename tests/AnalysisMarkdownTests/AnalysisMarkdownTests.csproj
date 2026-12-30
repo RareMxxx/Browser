@@ -7,6 +7,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../AnalysisMarkdown.cs" Link="AnalysisMarkdown.cs" />
+    <Compile Include="../../AnalysisMarkdown*.cs" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

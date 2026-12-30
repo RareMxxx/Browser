@@ -9,6 +9,7 @@
     <StartupObject>L1Browser.RefreshTests</StartupObject>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="../../Assets/Fonts/Roboto-*.ttf;../../Assets/Fonts/OFL.txt" Link="Assets/Fonts/%(Filename)%(Extension)" />
     <!-- Compile the production partials unchanged, with access to the actual dispatcher and views. -->
     <Compile Include="../../*.cs" Link="%(Filename)%(Extension)" />
     <ApplicationDefinition Include="../../App.xaml" Link="App.xaml" />

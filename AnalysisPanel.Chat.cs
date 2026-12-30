@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -64,6 +63,8 @@ internal partial class AnalysisPanel
     private readonly List<Chat> _chats = [];
     private Chat _chat = new();
     private Generation? _running;
+    private AnalysisMarkdown.Live? _markdown;
+    internal Action<string> WriteClipboard { get; set; } = Clipboard.SetText;
     private readonly DispatcherTimer _pulse = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(75) };
     private bool _saving, _historyUnavailable, _restoring;
 
@@ -236,7 +237,7 @@ internal partial class AnalysisPanel
             if (turn.Input.Origin is { } origin)
                 Transcript.Children.Add(new TextBlock { Text = origin, Style = (Style)FindResource("Label"),
                     FontSize = 12, Margin = new Thickness(0, 0, 0, 6) });
-            if (turn.Answer.Length != 0) Transcript.Children.Add(AnalysisMarkdown.Render(turn.Answer));
+            if (turn.Answer.Length != 0) Transcript.Children.Add(AnalysisMarkdown.Render(turn.Answer, WriteClipboard));
             if (turn.Issue != null)
                 Transcript.Children.Add(new TextBlock { Text = turn.Issue, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.PeachPuff });
             Transcript.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(44, 55, 70)), Height = 1,
@@ -245,9 +246,11 @@ internal partial class AnalysisPanel
         Intro.Visibility = _chat.Source == null && _chat.Turns.Count == 0 && _running?.Chat != _chat
             ? Visibility.Visible : Visibility.Collapsed;
         Live.Visibility = _running?.Chat == _chat ? Visibility.Visible : Visibility.Collapsed;
-        LiveAnswer.Text = "";
+        LiveAnswer.Children.Clear();
+        _markdown = null;
         if (_running?.Chat == _chat)
         {
+            _markdown = new(LiveAnswer, WriteClipboard);
             LiveQuestion.Text = _running.Input.Question;
             ShowLive(true);
         }
@@ -255,7 +258,7 @@ internal partial class AnalysisPanel
 
     private void CopyAnswer(string text)
     {
-        try { Clipboard.SetText(text); ShowMessage("Ответ скопирован."); }
+        try { WriteClipboard(text); ShowMessage("Ответ скопирован."); }
         catch (ExternalException) { ShowMessage("Буфер обмена занят. Повторите попытку."); }
     }
 
@@ -272,7 +275,7 @@ internal partial class AnalysisPanel
         string text = _running.Read(all);
         if (text.Length != 0)
         {
-            LiveAnswer.Inlines.Add(new Run(text));
+            _markdown!.Append(text);
             if (AutoScroll.IsChecked == true) Body.ScrollToEnd();
         }
         LiveLabel.Text = (_running.HasText ? "Ответ" : _running.Thinking ? "Модель обдумывает вопрос…" : "Жду ответ…")

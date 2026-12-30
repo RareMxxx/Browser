@@ -99,6 +99,7 @@ public partial class Workspace
             Height = Math.Clamp(size.Height + 40, 390, 950),
             MinWidth = 390, MinHeight = 245, Content = frame
         };
+        host.SetResourceReference(Control.FontFamilyProperty, "UiFont");
         WindowChrome.SetWindowChrome(host, new WindowChrome
         {
             CaptionHeight = 33, ResizeBorderThickness = new Thickness(5),

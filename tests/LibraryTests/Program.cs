@@ -80,7 +80,7 @@ internal static class Program
 
     private static async Task CheckFiles(string folder)
     {
-        var dataFolder = typeof(L1Browser.App).GetField("DataFolder", BindingFlags.Static | BindingFlags.NonPublic);
+        var dataFolder = typeof(L1Browser.App).GetProperty("DataFolder", BindingFlags.Static | BindingFlags.NonPublic);
         Check(Equals(dataFolder?.GetValue(null), folder), "Test profile not isolated");
         string path = Path.Combine(folder, "library.json");
         string[] Backups() => Directory.GetFiles(folder, "library.json.*.bak");

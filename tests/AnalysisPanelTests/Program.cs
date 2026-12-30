@@ -14,7 +14,7 @@ using System.Xml.Linq;
 using L1Browser;
 using Microsoft.Web.WebView2.Core;
 
-internal static class Program
+internal static partial class Program
 {
     private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
     private static bool _preview;
@@ -46,6 +46,16 @@ internal static class Program
             try
             {
                 Check(App.DataFolder == folder, "Isolated profile");
+                if (args.Contains("--composer"))
+                {
+                    await Composer(host).WaitAsync(TimeSpan.FromSeconds(35));
+                    Console.WriteLine("Composer WPF checks passed.");
+                    app.Shutdown(0);
+                    return;
+                }
+                await StreamMarkdown(host).WaitAsync(TimeSpan.FromSeconds(15));
+                Console.WriteLine("Panel Markdown stream passed.");
+                if (args.Contains("--markdown-only")) { app.Shutdown(0); return; }
                 await Run(host, folder).WaitAsync(TimeSpan.FromSeconds(90));
                 Console.WriteLine("Panel, live SSE, WebView2, history and cancellation passed.");
                 app.Shutdown(0);
@@ -192,6 +202,31 @@ internal static class Program
         Check(ui.Document.Text.Contains("Другой абзац") && !ui.Document.Text.Contains("SECRET"), "Page source");
         ui.Document.Text = "Проверенная страница";
         ui.Prompt.Text = "Что здесь?";
+        Click(ui.Config);
+        ui.Model.Text = "pending-model";
+        ui.Secret.Password = Key;
+        ui.Visibility = Visibility.Collapsed;
+        ui.Prepare(pane, false);
+        Check(!ui.Busy && ui.Settings.Visibility == Visibility.Visible && ui.Secret.Password == Key &&
+            ui.Model.Text == "pending-model", "Capture preserves pending settings in a hidden host");
+        ui.Visibility = Visibility.Visible;
+        host.UpdateLayout();
+        ui.PrepareSelected(true);
+        Check(!ui.Busy && ui.Settings.IsVisible && ui.Secret.Password == Key &&
+            ui.Status.Text.Contains("Примените"), "Region shortcut keeps pending settings");
+        Click(ui.Back);
+        foreach (bool region in new[] { false, true })
+        {
+            ui.Prepare(pane, region);
+            Check(ui.Busy, "Started asynchronous capture");
+            ui.CancelCapture();
+            ui.Visibility = Visibility.Collapsed;
+            await Wait(() => !ui.Busy, "Dismissed pending capture");
+            Check(ui.Document.Text == "Проверенная страница" && ui.Prompt.Text == "Что здесь?" &&
+                ui.Snapshot.Visibility == Visibility.Visible && ui.Crop.Source == null, "Draft survives capture cancellation");
+            ui.Visibility = Visibility.Visible;
+            host.UpdateLayout();
+        }
         var original = Chats(ui)[0];
         Click(ui.NewChat);
         Check(ui.Snapshot.Visibility == Visibility.Collapsed && ui.Prompt.Text.Length == 0, "New chat");
@@ -202,12 +237,18 @@ internal static class Program
         Check(ui.Document.Text == "Проверенная страница", "Snapshot survives inner tab change");
         mock.Pause = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Click(ui.Send);
-        await Wait(() => ui.LiveAnswer.Text.Contains("Поток"), "Visible incremental output");
+        await Wait(() => HasLiveText(ui, "Поток"), "Visible incremental output");
+        ui.CancelCapture();
+        ui.Visibility = Visibility.Collapsed;
+        await Task.Delay(100);
+        Check(ui.Busy && HasLiveText(ui, "Поток"), "Dismissing capture does not stop SSE");
+        ui.Visibility = Visibility.Visible;
+        host.UpdateLayout();
         Check(ui.Busy && mock.Input[4].GetProperty("content")[1].GetProperty("text").GetString() == "Проверенная страница",
             "Source frozen at send");
         pane.CycleInner(-1);
         ui.SetSource(pane);
-        Check(ui.LiveAnswer.Text.Contains("Поток") && pane.Core == core, "Inner tab switch during generation");
+        Check(HasLiveText(ui, "Поток") && pane.Core == core, "Inner tab switch during generation");
         Preview(ui, "stream");
         Click(ui.NewChat);
         ui.Prompt.Text = "Другой черновик";
@@ -230,7 +271,7 @@ internal static class Program
         mock.Pause = new(TaskCreationOptions.RunContinuationsAsynchronously);
         ui.Prompt.Text = "Стоп";
         Click(ui.Send);
-        await Wait(() => ui.LiveAnswer.Text.Contains("Поток"), "Cancellation stream");
+        await Wait(() => HasLiveText(ui, "Поток"), "Cancellation stream");
         Click(ui.Send);
         await Wait(() => !ui.Busy, "Stop");
         Check(ui.Transcript.Children.OfType<TextBlock>().Any(x => x.Text.Contains("остановлена")), "Stop feedback");
@@ -266,7 +307,7 @@ internal static class Program
         ui.Prompt.Text = "Выйти во время ответа";
         mock.Pause = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Click(ui.Send);
-        await Wait(() => ui.LiveAnswer.Text.Contains("Поток"), "Partial response before exit");
+        await Wait(() => HasLiveText(ui, "Поток"), "Partial response before exit");
         ui.Reset();
         host.Children.Remove(ui);
         var history = new AnalysisHistory(folder);

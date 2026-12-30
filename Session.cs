@@ -24,6 +24,13 @@ internal sealed class BrowserSession
     public bool SideButtons { get; set; }
     public bool AutoUpdate { get; set; }
     public int DividerSize { get; set; } = 8;
+    public bool AnalysisFloating { get; set; }
+    public bool AnalysisTopmost { get; set; } = true;
+    public double? AnalysisLeft { get; set; }
+    public double? AnalysisTop { get; set; }
+    public double AnalysisWidth { get; set; } = 490;
+    public double AnalysisHeight { get; set; } = 690;
+    public double AnalysisSidebarWidth { get; set; } = 390;
     public Dictionary<string, string> Keys { get; set; } = [];
     public List<WorkspaceState> Worksets { get; set; } = [];
     public HashSet<string> AllowedSites { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -66,6 +73,11 @@ internal sealed class BrowserSession
         session.Layouts.RemoveAll(p => p == null || string.IsNullOrWhiteSpace(p.Name));
         foreach (var layout in session.Layouts) layout.NormalizeLayout();
         session.DividerSize = Math.Clamp(session.DividerSize, 1, 16);
+        if (!double.IsFinite(session.AnalysisLeft ?? 0)) session.AnalysisLeft = null;
+        if (!double.IsFinite(session.AnalysisTop ?? 0)) session.AnalysisTop = null;
+        if (!double.IsFinite(session.AnalysisWidth)) session.AnalysisWidth = 490;
+        if (!double.IsFinite(session.AnalysisHeight)) session.AnalysisHeight = 690;
+        if (!double.IsFinite(session.AnalysisSidebarWidth)) session.AnalysisSidebarWidth = 390;
         session.Keys ??= [];
         session.Worksets ??= [];
         session.Worksets.RemoveAll(w => w == null || string.IsNullOrWhiteSpace(w.Name));

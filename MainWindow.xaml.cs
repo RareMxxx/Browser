@@ -156,8 +156,7 @@ public partial class MainWindow : Window
         _closing = true;
         _edge.Stop();
         _buttons.Stop();
-        _sourceTimer.Stop();
-        Assistant.Reset();
+        ShutdownAnalysis();
         SaveNow();
         foreach (var workspace in _loaded.Values) workspace.Dispose();
         base.OnClosed(e);
@@ -405,13 +404,7 @@ public partial class MainWindow : Window
         if (_closing || Tabs.SelectedIndex < 0 || NotebookEditorFocused) return;
         if (Assistant.IsKeyboardFocusWithin)
         {
-            Key pressed = e.Key == Key.System ? e.SystemKey : e.Key;
-            switch (Hotkey.Match(_session, pressed, Keyboard.Modifiers))
-            {
-                case "analysis": DispatchShortcut(e, CloseAnalysis); break;
-                case "notebook": DispatchShortcut(e, ToggleNotebook); break;
-                case "region": DispatchShortcut(e, () => Assistant.PrepareSelected(true)); break;
-            }
+            AnalysisShortcut(sender, e);
             return;
         }
         if (HandlePaneShortcut(Current.Active, e)) return;

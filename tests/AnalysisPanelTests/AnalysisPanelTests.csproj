@@ -8,6 +8,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="../../Assets/Fonts/Roboto-*.ttf;../../Assets/Fonts/OFL.txt" Link="Assets/Fonts/%(Filename)%(Extension)" />
     <ProjectReference Include="../../L1Browser.csproj"/>
     <Resource Include="../../Assets/Scenes.png" Link="Assets/Scenes.png"/>
     <None Include="../../App.xaml" Link="AppResources.xml" CopyToOutputDirectory="PreserveNewest"/>

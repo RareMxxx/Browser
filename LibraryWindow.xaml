@@ -5,7 +5,7 @@
         Title="Библиотека · L1 Browser" Icon="Assets/L1.ico"
         WindowStyle="None" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Width="680" Height="525" MinWidth="545" MinHeight="330"
-        Foreground="#F6F8FB" Background="#10151D" FontFamily="Segoe UI" FontSize="13"
+        Foreground="#F6F8FB" Background="#10151D" FontFamily="{DynamicResource UiFont}" FontSize="13"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" PreviewKeyDown="KeyPressed">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
@@ -13,7 +13,7 @@
   <Window.Resources>
     <BooleanToVisibilityConverter x:Key="Visible"/>
     <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="Padding" Value="11,0"/>
       <Setter Property="Background" Value="#252E3D"/>

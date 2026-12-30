@@ -10,15 +10,16 @@ using System.Windows.Media;
 namespace L1Browser;
 
 // Model output only becomes text in native controls. Never parse XAML/HTML, resolve URLs or load images.
-internal static class AnalysisMarkdown
+internal static partial class AnalysisMarkdown
 {
+    private const int MaxCharacters = 120_000, MaxNewlines = 2_000, MaxBlocks = 240, InitialBudget = 1_500;
     private static readonly Brush Ink = ColorBrush(0xE2, 0xEA, 0xF5);
     private static readonly Brush Mint = ColorBrush(0x92, 0xE7, 0xCE);
     private static readonly Brush Panel = ColorBrush(0x10, 0x16, 0x1F);
     private static readonly Brush Slate = ColorBrush(0x29, 0x34, 0x45);
     private static readonly FontFamily Mono = new("Consolas, Courier New");
     private static readonly Regex Markup = new(
-        @"`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|\b_[^_\n]+_\b",
+        @"`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|\b_[^_\n]+_\b|\[[^\]\n]+\]\(https?://[^\s()]+\)",
         RegexOptions.NonBacktracking);
     private static readonly Regex ListItem = new(@"^([-+*]|\d{1,9}[.)])\s+", RegexOptions.NonBacktracking);
 
@@ -29,36 +30,30 @@ internal static class AnalysisMarkdown
         return brush;
     }
 
-    internal static FrameworkElement Render(string text)
+    internal static FrameworkElement Render(string text, Action<string>? writeClipboard = null)
     {
         // Bound both parsing and layout costs. Preserve the full original response for long answers.
-        if (text.Length > 120_000 || text.AsSpan().Count('\n') > 2_000) return Plain(text);
+        if (text.Length > MaxCharacters || text.AsSpan().Count('\n') > MaxNewlines) return new LongText(text);
         string[] lines = text.ReplaceLineEndings("\n").Split('\n');
         var result = new StackPanel();
-        int budget = 1_500;
+        int budget = InitialBudget;
         for (int i = 0; i < lines.Length;)
         {
             string line = lines[i].Trim();
             if (line.Length == 0) { i++; continue; }
-            if (budget <= 0 || result.Children.Count >= 240)
+            if (budget <= 0 || result.Children.Count >= MaxBlocks)
             {
-                result.Children.Add(Plain(string.Join('\n', lines[i..])));
+                string tail = string.Join('\n', lines[i..]);
+                result.Children.Add(tail.Length > 16_384 ? new LongText(tail) : Plain(tail));
                 break;
             }
 
             FrameworkElement block;
-            if (line.StartsWith("```") || line.StartsWith("~~~"))
+            if (Fence(line) is { } fence)
             {
-                int fence = 3;
-                while (fence < line.Length && line[fence] == line[0]) fence++;
                 int first = ++i;
-                while (i < lines.Length)
-                {
-                    var end = lines[i].AsSpan().Trim();
-                    if (end.Length >= fence && end.Trim(line[0]).IsEmpty) break;
-                    i++;
-                }
-                block = Code(line[fence..].Trim(), string.Join('\n', lines[first..i]));
+                while (i < lines.Length && !Closes(lines[i], fence)) i++;
+                block = Code(line[fence.Length..].Trim(), string.Join('\n', lines[first..i]), writeClipboard, out _);
                 if (i < lines.Length) i++;
                 budget -= 12;
             }
@@ -73,6 +68,20 @@ internal static class AnalysisMarkdown
             result.Children.Add(block);
         }
         return result;
+    }
+
+    private static string? Fence(string line)
+    {
+        if (!line.StartsWith("```") && !line.StartsWith("~~~")) return null;
+        int length = 3;
+        while (length < line.Length && line[length] == line[0]) length++;
+        return line[..length];
+    }
+
+    private static bool Closes(ReadOnlySpan<char> line, string fence)
+    {
+        line = line.Trim();
+        return line.Length >= fence.Length && line.Trim(fence[0]).IsEmpty;
     }
 
     private static FrameworkElement Paragraph(string raw, ref int budget)
@@ -115,10 +124,18 @@ internal static class AnalysisMarkdown
         {
             if (budget <= 0) break;
             string token = match.Value;
+            if (token[0] == '[' && match.Index > 0 && text[match.Index - 1] == '!') continue;
             if (match.Index > cursor) block.Inlines.Add(new Run(text[cursor..match.Index]));
             int n = token[0] == token[1] ? 2 : 1;
             var run = new Run(token[n..^n]);
-            if (token[0] == '`') { run.FontFamily = Mono; run.Background = Slate; run.Foreground = Mint; }
+            if (token[0] == '[')
+            {
+                // Show the actual destination as inert text. Never create a Hyperlink.
+                int end = token.IndexOf(']');
+                run.Text = token[1..end] + " " + token[(end + 1)..];
+                run.Foreground = Mint;
+            }
+            else if (token[0] == '`') { run.FontFamily = Mono; run.Background = Slate; run.Foreground = Mint; }
             else if (token[0] == '~') run.TextDecorations = TextDecorations.Strikethrough;
             else if (n == 2) run.FontWeight = FontWeights.Bold;
             else run.FontStyle = FontStyles.Italic;
@@ -153,19 +170,51 @@ internal static class AnalysisMarkdown
 
     private static FrameworkElement? Table(string[] lines, ref int i, ref int budget)
     {
-        if (!lines[i + 1].Contains('|')) return null;
-        var dividers = Cells(lines[i + 1]);
+        if (BeginTable(lines[i], lines[i + 1], ref budget) is not { } table) return null;
+        i += 2;
+        while (i < lines.Length && budget > 0 && table.Add(lines[i], ref budget)) i++;
+        return table;
+    }
+
+    private static TableViewer? BeginTable(string first, string second, ref int budget)
+    {
+        if (!second.Contains('|')) return null;
+        var dividers = Cells(second);
         if (dividers.Length == 0 || dividers.Any(s => s.Trim(':') is not { Length: > 0 } d || d.Trim('-').Length != 0))
             return null;
-        var header = Cells(lines[i]);
+        var header = Cells(first);
         if (header.Length != dividers.Length) return null;
-        var grid = new Grid();
-        foreach (var _ in header) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        int row = 0;
-        while (row == 0 || i < lines.Length && lines[i].Contains('|') && budget > 0)
+        var table = new TableViewer(dividers);
+        table.AddRow(header, ref budget);
+        return table;
+    }
+
+    private sealed class TableViewer : ScrollViewer
+    {
+        private readonly string[] dividers;
+        private readonly Grid grid = new();
+
+        internal TableViewer(string[] alignment)
         {
-            var cells = row == 0 ? header : Cells(lines[i]);
-            if (cells.Length != header.Length) break;
+            dividers = alignment;
+            foreach (var _ in dividers) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Content = grid;
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+        }
+
+        internal bool Add(string line, ref int budget)
+        {
+            if (!line.Contains('|')) return false;
+            var cells = Cells(line);
+            if (cells.Length != dividers.Length) return false;
+            AddRow(cells, ref budget);
+            return true;
+        }
+
+        internal void AddRow(string[] cells, ref int budget)
+        {
+            int row = grid.RowDefinitions.Count;
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             for (int col = 0; col < cells.Length; col++)
             {
@@ -186,19 +235,9 @@ internal static class AnalysisMarkdown
                 grid.Children.Add(tile);
                 budget -= 5;
             }
-            i += row == 0 ? 2 : 1;
-            row++;
         }
-        return new HorizontalViewer
-        {
-            Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
-        };
-    }
 
-    // Let wheel input over a table continue to scroll the conversation.
-    private sealed class HorizontalViewer : ScrollViewer
-    {
+        // Let wheel input over a table continue to scroll the conversation.
         protected override void OnMouseWheel(MouseWheelEventArgs e) { }
     }
 
@@ -223,17 +262,20 @@ internal static class AnalysisMarkdown
         return box;
     }
 
-    private static FrameworkElement Code(string language, string text)
+    private static FrameworkElement Code(string language, string text, Action<string>? writeClipboard, out TextBox editor)
     {
+        var code = editor = Plain(text);
         var copy = new Button
         {
-            Content = "Копировать", ToolTip = "Скопировать код", FontFamily = new FontFamily("Segoe UI"),
+            Content = "Копировать", ToolTip = "Скопировать код",
             FontSize = 12, Padding = new Thickness(8, 0, 8, 0), Height = 27,
             Background = Slate, Foreground = Mint, BorderThickness = new Thickness(0), IsEnabled = text.Length > 0
         };
+        copy.SetResourceReference(Control.FontFamilyProperty, "UiFont");
+        if (text.Length == 0) code.TextChanged += (_, _) => copy.IsEnabled = true;
         copy.Click += (_, _) =>
         {
-            try { Clipboard.SetText(text); copy.Content = "Скопировано"; }
+            try { (writeClipboard ?? Clipboard.SetText)(code.Text); copy.Content = "Скопировано"; }
             catch (ExternalException) { copy.Content = "Буфер занят"; }
         };
         copy.MouseLeave += (_, _) => copy.Content = "Копировать";
@@ -246,7 +288,6 @@ internal static class AnalysisMarkdown
             VerticalAlignment = VerticalAlignment.Center, Foreground = Ink, FontFamily = Mono,
             FontSize = 12, Margin = new Thickness(9, 0, 4, 0)
         });
-        var code = Plain(text);
         code.FontFamily = Mono;
         code.FontSize = 13;
         code.TextWrapping = TextWrapping.NoWrap;

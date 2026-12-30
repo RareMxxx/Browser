@@ -42,6 +42,7 @@ public partial class NotebookWindow : Window
     {
         _book = _store.Load();
         InitializeComponent();
+        ConnectSpelling();
         Surface.GotKeyboardFocus += (_, e) =>
         {
             if (e.NewFocus is TextBox field) _lastEditor = field;
@@ -181,6 +182,7 @@ public partial class NotebookWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        StopSpelling();
         _save.Stop();
         _copied.Stop();
         base.OnClosed(e);
@@ -201,6 +203,7 @@ public partial class NotebookWindow : Window
 
     private void ShowEntry(NotebookEntry? entry)
     {
+        ResetSpelling();
         _active = entry;
         var id = entry?.Id ?? Guid.Empty;
         if (_book.Selected != id)
@@ -400,6 +403,11 @@ public partial class NotebookWindow : Window
     private void KeyPressed(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (DismissSpelling(key == Key.Escape) && key == Key.Escape)
+        {
+            e.Handled = true;
+            return;
+        }
         if (HandleToggle(key, Keyboard.Modifiers, e.IsRepeat))
         {
             e.Handled = true;

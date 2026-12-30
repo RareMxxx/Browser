@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Область снимка" WindowStyle="None" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Width="1100" Height="740" MinWidth="580" MinHeight="280"
-        Background="#11151D" Foreground="#EEF2F8" FontFamily="Segoe UI" FontSize="13"
+        Background="#11151D" Foreground="#EEF2F8" FontFamily="{DynamicResource UiFont}" FontSize="13"
         StateChanged="WindowChanged" PreviewKeyDown="KeyPressed">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="47" GlassFrameThickness="0" ResizeBorderThickness="5" UseAeroCaptionButtons="False"/>
@@ -13,10 +13,10 @@
       <DockPanel DockPanel.Dock="Top" Height="54" Margin="16,0,10,0">
         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" WindowChrome.IsHitTestVisibleInChrome="True">
           <Button Content="Отмена" ToolTip="Отменить выделение (Esc)" Click="Cancel_Click"
-                  FontFamily="Segoe UI" FontSize="13" Padding="14,0" Margin="0,0,6,0"/>
+                  FontFamily="{DynamicResource UiFont}" FontSize="13" Padding="14,0" Margin="0,0,6,0"/>
           <Button x:Name="Confirm" Content="Готово" ToolTip="Использовать выделенную область (Enter)"
                   Background="#23433E" Foreground="{StaticResource Mint}" IsEnabled="False"
-                  FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold" Padding="18,0" Click="Confirm_Click"/>
+                  FontFamily="{DynamicResource UiFont}" FontSize="13" FontWeight="SemiBold" Padding="18,0" Click="Confirm_Click"/>
           <Rectangle Width="1" Height="18" Fill="#383D47" Margin="12,0"/>
           <Button x:Name="Maximize" Content="&#xE922;" FontSize="11" ToolTip="Развернуть" Click="Maximize_Click"/>
         </StackPanel>

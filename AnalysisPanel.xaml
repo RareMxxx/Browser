@@ -1,7 +1,7 @@
 <UserControl x:Class="L1Browser.AnalysisPanel" x:ClassModifier="internal"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    PreviewKeyDown="KeyPressed" FontFamily="Segoe UI" Foreground="#F2F5FB" FontSize="13">
+    PreviewKeyDown="KeyPressed" FontFamily="{DynamicResource UiFont}" Foreground="#F2F5FB" FontSize="13">
   <UserControl.Resources>
     <Style x:Key="Label" TargetType="TextBlock">
       <Setter Property="Foreground" Value="#ACB9CA"/>
@@ -9,7 +9,7 @@
       <Setter Property="LineHeight" Value="19"/>
     </Style>
     <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Background" Value="#293445"/>
@@ -68,22 +68,66 @@
       <Setter Property="Foreground" Value="#BAEBDE"/>
       <EventSetter Event="Click" Handler="QuickPrompt"/>
     </Style>
+    <Style x:Key="PromptEditor" TargetType="TextBox" BasedOn="{StaticResource Editor}">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="MinHeight" Value="22"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Focusable="False"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Submit" TargetType="Button" BasedOn="{StaticResource Primary}">
+      <Setter Property="Height" Value="31"/>
+      <Setter Property="MinWidth" Value="86"/>
+      <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value>
+          <DataTemplate>
+            <StackPanel Orientation="Horizontal">
+              <Path x:Name="Arrow" Data="M 1,6 L 6,1 11,6 M 6,1 V 12" Margin="0,0,6,0"
+                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                    StrokeThickness="1.6" StrokeLineJoin="Round" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" Value="stop">
+                <Setter TargetName="Arrow" Property="Data" Value="M2,2 H10 V10 H2 Z"/>
+                <Setter TargetName="Arrow" Property="Fill" Value="#102420"/>
+              </DataTrigger>
+              <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" Value="setup">
+                <Setter TargetName="Arrow" Property="Visibility" Value="Collapsed"/>
+              </DataTrigger>
+            </DataTemplate.Triggers>
+          </DataTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </UserControl.Resources>
   <Border Background="#171E29" CornerRadius="10" BorderBrush="#2C3746" BorderThickness="1" Padding="12,8,12,10">
     <DockPanel>
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-        <Button DockPanel.Dock="Right" ToolTip="Скрыть панель и остановить запрос" Content="&#xE711;" Click="Close_Click" FontSize="12"/>
+        <Button x:Name="HidePanelButton" DockPanel.Dock="Right" ToolTip="Скрыть панель. Ответ продолжит поступать." Content="&#xE711;" Click="Close_Click" FontSize="12"/>
+        <Button x:Name="FloatButton" DockPanel.Dock="Right" Click="Float_Click">
+          <Path x:Name="FloatIcon" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                StrokeThickness="1.35" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        </Button>
         <Button x:Name="Config" DockPanel.Dock="Right" ToolTip="Подключение и модель" Content="&#xE713;" Click="Config_Click"/>
         <Button x:Name="Clear" DockPanel.Dock="Right" ToolTip="Удалить диалог" Content="&#xE74D;" Click="Clear_Click"/>
         <Button x:Name="NewChat" DockPanel.Dock="Right" ToolTip="Новый диалог" Content="&#xE710;" Click="New_Click"/>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <DockPanel VerticalAlignment="Center">
           <Path Data="{StaticResource Sparkle}" Fill="{StaticResource Mint}" Width="19" Height="19" Stretch="Uniform"/>
-          <TextBlock FontWeight="SemiBold" FontSize="16" Text="Ассистент" Margin="8,0,0,0"/>
-        </StackPanel>
+          <TextBlock x:Name="PanelTitle" FontWeight="SemiBold" FontSize="16" Text="Ассистент" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
       </DockPanel>
       <Border x:Name="Message" DockPanel.Dock="Bottom" Background="#363031" CornerRadius="6" Padding="8,4"
               Margin="0,6,0,0" Visibility="Collapsed">
-        <ScrollViewer MaxHeight="62" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="MessageScroll" MaxHeight="62" VerticalScrollBarVisibility="Auto">
           <TextBlock x:Name="Status" Style="{StaticResource Label}" Foreground="#FFD2A8" FontSize="12"/>
         </ScrollViewer>
       </Border>
@@ -176,7 +220,7 @@
             </Button.Template>
             <DockPanel>
               <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
-              <TextBlock x:Name="ChatName" FontFamily="Segoe UI" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="#F2F5FB"/>
+              <TextBlock x:Name="ChatName" FontFamily="{DynamicResource UiFont}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="#F2F5FB"/>
             </DockPanel>
           </Button>
         </DockPanel>
@@ -192,7 +236,7 @@
             <StackPanel x:Name="Live" Visibility="Collapsed">
               <TextBlock x:Name="LiveQuestion" TextWrapping="Wrap" Foreground="#92E7CE" Margin="0,8,0,5"/>
               <TextBlock x:Name="LiveLabel" Style="{StaticResource Label}" Margin="0,0,0,4"/>
-              <TextBlock x:Name="LiveAnswer" FontSize="14" TextWrapping="Wrap" Foreground="#E2EAF5"/>
+              <StackPanel x:Name="LiveAnswer"/>
             </StackPanel>
             <Button x:Name="SourceButton" Click="PickSource" HorizontalContentAlignment="Stretch"
                     ToolTip="Выбрать панель для нового вложения" Margin="0,12,0,6">
@@ -205,7 +249,7 @@
               </Button.Template>
               <DockPanel>
                 <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                <TextBlock x:Name="SourceName" FontFamily="Segoe UI" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="#D6DFEE"/>
+                <TextBlock x:Name="SourceName" FontFamily="{DynamicResource UiFont}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="#D6DFEE"/>
               </DockPanel>
             </Button>
             <UniformGrid x:Name="Modes" Columns="3">
@@ -231,28 +275,67 @@
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
-        <StackPanel Grid.Row="2" Margin="0,7,0,0">
+        <StackPanel x:Name="Composer" Grid.Row="2" Margin="0,6,0,0">
           <WrapPanel x:Name="Presets">
             <Button Style="{StaticResource Quick}" Content="Кратко" Tag="Кратко изложи главное в нескольких пунктах."/>
             <Button Style="{StaticResource Quick}" Content="Выводы" Tag="Какие выводы можно сделать? Приведи подтверждения и укажи, каких данных не хватает."/>
             <Button Style="{StaticResource Quick}" Content="Перевод" Tag="Переведи на русский, сохрани структуру и все числа."/>
           </WrapPanel>
-          <Grid>
-            <TextBox x:Name="Prompt" Height="65" MaxLength="4000" Style="{StaticResource Editor}" AutomationProperties.Name="Вопрос"/>
-            <TextBlock x:Name="Hint" Text="Задайте вопрос" Foreground="#8D9AAE" Margin="10,9" TextWrapping="Wrap" IsHitTestVisible="False"/>
-          </Grid>
-          <DockPanel Margin="0,7,0,0">
-            <Button DockPanel.Dock="Right" x:Name="Send" Style="{StaticResource Primary}" Click="Send_Click" Padding="13,0" ToolTip="Ctrl+Enter"/>
-            <Button x:Name="Connection" Click="Config_Click" HorizontalAlignment="Left" ToolTip="Подключение и модель" Margin="0,0,6,0">
-              <TextBlock x:Name="ConnectionName" FontFamily="Segoe UI" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="#B2C7D7"/>
-            </Button>
+          <Border CornerRadius="11" Background="#10161F" BorderThickness="1" Padding="6">
+            <Border.Style>
+              <Style TargetType="Border">
+                <Setter Property="BorderBrush" Value="#39495E"/>
+                <Style.Triggers>
+                  <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource Mint}"/>
+                  </Trigger>
+                </Style.Triggers>
+              </Style>
+            </Border.Style>
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <Grid Margin="5,3,3,5">
+                <TextBox x:Name="Prompt" MaxLength="4000" Style="{StaticResource PromptEditor}"
+                         PreviewKeyDown="PromptKeyDown" AutomationProperties.Name="Вопрос"
+                         AutomationProperties.HelpText="Enter — отправить, Shift+Enter — новая строка"
+                         ToolTip="Enter — отправить, Shift+Enter — новая строка"/>
+                <TextBlock x:Name="Hint" Text="Задайте вопрос" Foreground="#96A7BA" Margin="1,1,0,0"
+                           FontSize="14" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+              </Grid>
+              <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="Connection" Click="Config_Click" HorizontalAlignment="Left" Padding="5,0"
+                        ToolTip="Подключение и модель" Margin="0,0,5,0">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontSize="10" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                    <TextBlock x:Name="ConnectionName" FontFamily="{DynamicResource UiFont}" FontSize="12"
+                               TextTrimming="CharacterEllipsis" Foreground="#B2C7D7"/>
+                  </DockPanel>
+                </Button>
+                <Button Grid.Column="1" x:Name="Send" Style="{StaticResource Submit}" Click="ComposerClick"
+                        ToolTipService.ShowOnDisabled="True"/>
+              </Grid>
+            </Grid>
+          </Border>
+          <DockPanel Margin="1,7,1,0">
+            <TextBlock x:Name="LineHint" DockPanel.Dock="Right" FontSize="12" Foreground="#99AABF"
+                       Text="Shift+Enter — новая строка" VerticalAlignment="Center"/>
+            <WrapPanel>
+              <CheckBox x:Name="AutoScroll" IsChecked="True" Content="Автопрокрутка" Foreground="#CED8E4" FontSize="12"
+                        VerticalContentAlignment="Center" Margin="0,0,13,0" Click="Scroll_Click"/>
+              <CheckBox x:Name="Keep" Content="История на ПК" Foreground="#CED8E4" FontSize="12" Click="Keep_Click"
+                        VerticalContentAlignment="Center"
+                        ToolTip="Сохранять диалоги и отправленные вложения в зашифрованном виде для вашей учётной записи Windows"/>
+            </WrapPanel>
           </DockPanel>
-          <UniformGrid Columns="2" Margin="0,7,0,0">
-            <CheckBox x:Name="AutoScroll" IsChecked="True" Content="Автопрокрутка" Foreground="#CED8E4" FontSize="12" Click="Scroll_Click"/>
-            <CheckBox x:Name="Keep" Content="История на ПК" Foreground="#CED8E4" FontSize="12" Click="Keep_Click"
-                      ToolTip="Сохранять диалоги и отправленные вложения в зашифрованном виде для вашей учётной записи Windows"/>
-          </UniformGrid>
-          <TextBlock x:Name="Disclosure" Style="{StaticResource Label}" FontSize="12" Margin="0,5,0,0" Text=""/>
+          <TextBlock x:Name="Disclosure" Style="{StaticResource Label}" FontSize="12" Margin="1,3,1,0" Text=""
+                     TextTrimming="CharacterEllipsis"/>
         </StackPanel>
       </Grid>
     </DockPanel>

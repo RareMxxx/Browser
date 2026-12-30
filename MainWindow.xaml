@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:L1Browser"
     Title="L1 Browser" Icon="Assets/L1.ico"
-    Background="#0F1219" Foreground="#F6F8FB" FontFamily="Segoe UI"
+    Background="#0F1219" Foreground="#F6F8FB" FontFamily="{DynamicResource UiFont}"
     Width="1400" Height="870" MinWidth="660" MinHeight="390"
     WindowStartupLocation="CenterScreen" WindowStyle="None" UseLayoutRounding="True"
     TextOptions.TextFormattingMode="Display" PreviewKeyDown="Shortcut" StateChanged="WindowChanged">
@@ -117,7 +117,7 @@
                 AutomationProperties.AutomationId="ToggleAddresses">
           <StackPanel Orientation="Horizontal">
             <TextBlock x:Name="Eye" Text="&#xE7B3;" VerticalAlignment="Center" Margin="0,0,7,0"/>
-            <TextBlock x:Name="AddressAction" FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold"
+            <TextBlock x:Name="AddressAction" FontFamily="{DynamicResource UiFont}" FontSize="13" FontWeight="SemiBold"
                        VerticalAlignment="Center" Margin="0,0,0,1"/>
           </StackPanel>
         </Button>
@@ -125,7 +125,7 @@
                 Background="#223535" Foreground="{StaticResource Mint}">
           <StackPanel Orientation="Horizontal">
             <Path Data="{StaticResource Sparkle}" Fill="{StaticResource Mint}" Width="16" Height="16" Stretch="Uniform"/>
-            <TextBlock Text="ИИ" FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold" Margin="6,0,0,1"/>
+            <TextBlock Text="ИИ" FontFamily="{DynamicResource UiFont}" FontSize="13" FontWeight="SemiBold" Margin="6,0,0,1"/>
           </StackPanel>
         </Button>
         <Button x:Name="Notebook" Click="Notebook_Click" AutomationProperties.Name="Блокнот"
@@ -136,7 +136,7 @@
                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                   Data="M5,1.5H15Q17,1.5 17,3.5V15Q17,17 15,17H5Q3,17 3,15V3.5Q3,1.5 5,1.5Z
                         M1,5H5 M1,9H5 M1,13H5 M8,6H14 M8,9.5H13"/>
-            <TextBlock x:Name="NotebookLabel" Text="Блокнот" FontFamily="Segoe UI" FontSize="13"
+            <TextBlock x:Name="NotebookLabel" Text="Блокнот" FontFamily="{DynamicResource UiFont}" FontSize="13"
                        FontWeight="SemiBold" Margin="7,0,0,1" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
@@ -175,7 +175,9 @@
                     ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="Transparent"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch" DragCompleted="SidebarResized"
                     ToolTip="Ширина панели ИИ"/>
-      <local:AnalysisPanel x:Name="Assistant" Grid.Column="2" Visibility="Collapsed" Margin="0,0,8,8"/>
+      <Grid x:Name="AssistantDock" Grid.Column="2" Visibility="Collapsed" Margin="0,0,8,8">
+        <local:AnalysisPanel x:Name="Assistant" Visibility="Collapsed"/>
+      </Grid>
     </Grid>
   </Grid>
 </Window>

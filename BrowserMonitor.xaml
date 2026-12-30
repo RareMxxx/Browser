@@ -4,7 +4,7 @@
         Title="Память панелей · L1 Browser" Icon="Assets/L1.ico"
         WindowStyle="None" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Width="625" Height="465" MinWidth="465" MinHeight="280"
-        Background="#10151D" Foreground="#F6F8FB" FontFamily="Segoe UI" FontSize="13"
+        Background="#10151D" Foreground="#F6F8FB" FontFamily="{DynamicResource UiFont}" FontSize="13"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" PreviewKeyDown="KeyPressed">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>

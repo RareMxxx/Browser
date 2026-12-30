@@ -1,4 +1,4 @@
-# L1 Browser 1.4.0
+# L1 Browser 1.5.0
 
 [Русский](#работа-в-браузере) · [English](#using-l1-browser) · [Клавиши / Shortcuts](#клавиши--shortcuts) · [Изменения / Changelog](CHANGELOG.md)
 
@@ -26,6 +26,12 @@
 
 Блокнот хранится локально в `notebook.json` рядом с `session.json`. Заметки не синхронизируются. Не храните в них пароли.
 
+### Проверка орфографии
+
+В Блокноте щёлкните левой кнопкой мыши по подчёркнутому слову и выберите замену. `Esc` закрывает подсказки, `Ctrl+Z` отменяет замену. Проверка выполняется локально и зависит от установленных словарей Windows для русского и английского языков (`ru-RU`, `en-US`).
+
+На сайтах подсказки по левому щелчку работают экспериментально. Щёлкните по слову в обычном поле `textarea` или `input type="text"` основного документа. Нужны поддержка со стороны WebView2 и разрешённая в поле проверка орфографии. Встроенные фреймы и сложные редакторы не поддерживаются. Подчёркивание доступно не на всех сайтах.
+
 ### Панели и вкладки
 
 - **Сетка** на 1, 2, 3, 4 или 6 панелей скрывает лишние страницы при уменьшении. Перетаскивайте границы для изменения размеров. Двойной щелчок выравнивает панели.
@@ -45,7 +51,9 @@
 1. Откройте **ИИ** (`Ctrl+Alt+I`) и нажмите шестерёнку. Выберите OpenAI, DeepSeek или свой сервис. Укажите модель, формат API и личный ключ. Кнопка проверки отправит короткий тестовый запрос. Провайдер может списать плату.
 2. У OpenAI доступны Responses и Chat Completions. Для совместимого сервиса укажите полный HTTPS-адрес с окончанием `/responses` или `/chat/completions`. При смене адреса ключ вводится заново. Лимит ответа, режим рассуждения и параметры генерации зависят от модели.
 3. Для обычного чата напишите вопрос и нажмите **Отправить**. Для анализа выберите панель, затем **Страница** (до 50 000 знаков основного документа), **Выделение** (выделенный текст основного документа) или **Область** (`Ctrl+Alt+S`). Для снимков включите **Модель поддерживает изображения**. Обведите фрагмент, нажмите Enter и проверьте предпросмотр. Esc отменяет выделение.
-4. Ответ появляется по мере генерации. Поток можно остановить, вопрос повторить, ответ и фрагменты кода скопировать. Переключайтесь между диалогами через список. Плюс создаёт новый диалог, корзина удаляет текущий. Автопрокрутку можно отключить.
+4. Клавиша `Enter` отправляет вопрос, а `Shift+Enter` добавляет строку. Markdown оформляется по мере поступления ответа. Поток можно остановить, вопрос повторить, ответ и фрагменты кода скопировать. Переключайтесь между диалогами через список. Плюс создаёт новый диалог, корзина удаляет текущий. Автопрокрутку можно отключить.
+
+Нажмите **Открепить панель в отдельное окно**, чтобы вынести текущий чат из браузера. **Поверх всех окон** переключает закрепление окна ИИ. **В панель** возвращает чат в браузер.
 
 Провайдер получает вопрос, выбранное вложение и контекст диалога, включая прошлые вложения. Проверьте снимок на личные данные. Для отдельной темы создайте новый диалог. Контекст ограничен последними 24 успешными парами, объёмом текста и снимков. Материал страницы передаётся как недоверенные данные. Ассистент не может нажимать кнопки или управлять сайтами.
 
@@ -60,7 +68,7 @@
 
 После перезапуска браузер загружает страницы заново и пытается восстановить прокрутку. Несохранённый ввод и история переходов отдельных вкладок не восстанавливаются.
 
-Обычный каталог данных — `%LOCALAPPDATA%\L1Browser`, переносной — `Data` рядом с EXE. Переменная `L1BROWSER_DATA` задаёт другой путь. В `session.json` хранится сеанс, в `library.json` — общие закладки и 500 последних уникальных адресов. JSON содержит полные адреса в открытом виде.
+Обычная версия хранит профиль отдельно от EXE в `%LOCALAPPDATA%\L1Browser`. Если рядом с EXE лежит `portable.flag`, браузер использует соседнюю папку `Data`. Переменная `L1BROWSER_DATA` имеет приоритет в обоих режимах. В `session.json` хранится сеанс, в `library.json` — общие закладки и 500 последних уникальных адресов. JSON содержит полные адреса в открытом виде.
 
 В «Настройках» → «Резервная копия» можно экспортировать сеанс в JSON. Восстановление добавляет вкладки к открытым и заменяет наборы, раскладки и настройки. В копию не входят библиотека, файлы cookie, пароли и токен GitHub.
 
@@ -96,6 +104,12 @@ Organize pages in a folder tree and search your notes. Changes save automaticall
 
 The notebook lives in `notebook.json` next to `session.json` on this device. Notes don’t sync. Keep passwords out of the notebook.
 
+### Spell checking
+
+In the notebook, left-click an underlined word and choose a replacement. Press `Esc` to dismiss suggestions or `Ctrl+Z` to undo a replacement. Spell checking runs locally using the installed Windows dictionaries for Russian and English (`ru-RU`, `en-US`).
+
+On websites, left-click suggestions are experimental. Click a word in a plain `textarea` or `input type="text"` in the top-level document. This requires WebView2 support and spell checking enabled for that field. Embedded frames and rich text editors are unsupported. Underlining varies by site.
+
 ### Panes and tabs
 
 - Use the **grid menu** to select 1, 2, 3, 4 or 6 panes. Smaller layouts hide extra pages until you switch back. Drag dividers to resize, double-click to equalize, or lock the proportions.
@@ -115,7 +129,9 @@ The notebook lives in `notebook.json` next to `session.json` on this device. Not
 1. Open **ИИ** (`Ctrl+Alt+I`) and click the gear. Select OpenAI, DeepSeek or a compatible service. Enter your model, API format and personal key. The connection test sends a short request. Provider charges may apply.
 2. Choose Responses or Chat Completions for OpenAI. Custom HTTPS endpoints must end in `/responses` or `/chat/completions`. A new address requires a fresh key entry. Output limits, reasoning and generation settings depend on model support.
 3. Ask a question directly or attach **Страница** (up to 50,000 characters), **Выделение** (selected text from the main document) or **Область** (`Ctrl+Alt+S`). Enable image support for screenshots. Draw a rectangle, press Enter and review the crop. Esc cancels.
-4. Answers stream into the sidebar. Stop generation, retry a question, copy answers or code, or disable auto-scroll. Use the conversation list to switch chats, the plus button to start one and the trash icon to delete one.
+4. Press `Enter` to send or `Shift+Enter` for a new line. Markdown renders as the answer streams in. Stop generation, retry a question, copy answers or code, or disable auto-scroll. Use the conversation list to switch chats, the plus button to start one and the trash icon to delete one.
+
+Choose **Открепить панель в отдельное окно** to move the current chat into a separate window. Toggle **Поверх всех окон** to keep it on top. Choose **В панель** to dock it again.
 
 The provider receives your question, the selected attachment and recent conversation history, including previous attachments. Check for private details before sending. Start a new conversation for an unrelated topic. Context includes at most 24 completed exchanges, subject to text and image size limits. Page contents are untrusted input. The assistant has no site controls.
 
@@ -130,7 +146,7 @@ Chats last until exit by default. **История на ПК** stores chats and 
 
 After restart, pages reload and the browser attempts to restore their scroll positions. Unsaved input and per-tab navigation histories do not persist.
 
-The default data folder is `%LOCALAPPDATA%\L1Browser`, or `Data` beside the portable EXE. Override it with `L1BROWSER_DATA`. Sessions go in `session.json`, shared bookmarks and the latest 500 distinct history URLs in `library.json`. JSON files contain full URLs in plain text.
+The standard app keeps its profile separate from the EXE in `%LOCALAPPDATA%\L1Browser`. With `portable.flag` beside the EXE, the browser uses the adjacent `Data` folder. `L1BROWSER_DATA` overrides either location. Sessions go in `session.json`, shared bookmarks and the latest 500 distinct history URLs in `library.json`. JSON files contain full URLs in plain text.
 
 Use **Settings → Backup** to export a session as JSON. Importing adds tabs to the open ones and replaces saved sets, layouts and settings. Exports exclude the library, cookies, passwords and GitHub token.
 
@@ -164,7 +180,8 @@ The browser checks file size, SHA-256 and version. EXE and Portable users can ro
 | Ctrl+Alt+I | Открыть или закрыть панель ИИ | Toggle AI analysis |
 | Ctrl+Alt+N | Свернуть блокнот или вернуться к той же заметке | Minimize the notebook or return to the same note |
 | Ctrl+Alt+S | Выделить область для ИИ | Select an area for analysis |
-| Ctrl+Enter | В поле вопроса — отправить запрос | Send from the question field |
+| Enter, Ctrl+Enter | Отправить вопрос в чате ИИ | Send a question in AI chat |
+| Shift+Enter | Новая строка в чате ИИ | New line in AI chat |
 | Ctrl+D / Ctrl+Shift+O | Переключить закладку или открыть список | Toggle bookmark or show bookmarks |
 | Ctrl+H / Ctrl+J | История или загрузки | History or downloads |
 | Ctrl+, | Настройки | Settings |
@@ -190,14 +207,34 @@ dotnet run --project tests/TabTests -c Release -- --gestures
 dotnet run --project tests/WindowTests -c Release -- --all
 dotnet run --project tests/WindowTests -c Release -- --stress
 .\tests\RefreshTests\Run.ps1
-dotnet publish L1Browser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
+$version = ([xml](Get-Content -Raw L1Browser.csproj)).Project.PropertyGroup.Version
+$stage = "D:\Codex-Work\L1Browser\Build\$version\candidate"
+dotnet publish L1Browser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o $stage
 ```
 
-MSI и ZIP в `dist\packages` / Build MSI and ZIP in `dist\packages`
+Тестовые пакеты в `$stage` / Test packages in `$stage`
 
 ```powershell
 dotnet tool install wix --version 5.0.2 --tool-path .tools\wix
-.\packaging\Package.ps1
+.\packaging\Package.ps1 -Exe "$stage\L1Browser.exe" -Output $stage
+.\tests\VerifyDistribution.ps1 -Output $stage
 ```
 
+### Ярлык после приёмки / Desktop shortcut after acceptance
+
+После каждого подтверждённого стабильного выпуска обновите на этом ПК один ярлык `L1 Browser.lnk`. До приёмки держите новые сборки отдельно от рабочего EXE. Для команд ниже поместите проверенный EXE в `dist\L1Browser.exe`, а контрольные суммы того же выпуска в `dist\packages\SHA256SUMS.txt`. Сохраните работающую копию до закрытия браузера. Выполняйте этот шаг локально под учётной записью пользователя.
+
+After accepting each stable release, update the same `L1 Browser.lnk` on this PC. Stage candidates separately. Once the browser is closed, place the verified EXE at `dist\L1Browser.exe` and the matching release manifest at `dist\packages\SHA256SUMS.txt`. Run these commands locally as the desktop user.
+
+```powershell
+.\packaging\Set-DesktopShortcut.ps1
+.\packaging\Set-DesktopShortcut.ps1 -VerifyOnly
+```
+
+Скрипт сверяет SHA-256, прямой путь к EXE и рабочую папку. Для другого постоянного расположения укажите `-Exe` и `-Manifest` в обеих командах.
+
+The script checks SHA-256, the direct EXE target and the working directory. For a different permanent location, pass `-Exe` and `-Manifest` to both commands.
+
 [Фон начального экрана / Start page artwork](Assets/Scenes.md)
+
+Шрифт интерфейса / UI font — Roboto ([SIL Open Font License 1.1](Assets/Fonts/OFL.txt)).

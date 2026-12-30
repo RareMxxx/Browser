@@ -9,6 +9,7 @@
     <StartupObject>L1Browser.NotebookTests</StartupObject>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="../../Assets/Fonts/Roboto-*.ttf;../../Assets/Fonts/OFL.txt" Link="Assets/Fonts/%(Filename)%(Extension)" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <ApplicationDefinition Include="../../App.xaml" Link="App.xaml" />
     <Page Include="../../*.xaml" Exclude="../../App.xaml" Link="%(Filename)%(Extension)" />

@@ -295,6 +295,8 @@ public partial class BrowserPane : UserControl, IDisposable
             }
             if (pane._sleepRequested) pane.SetSleeping(true);
         };
+        _ = new WebSpelling(view, () => tab.View == view && tab.Owner._view == view && !tab.Loading &&
+            (tab.Owner.Detached || tab.Owner.Workspace.Active == tab.Owner));
         core.SourceChanged += (_, e) =>
         {
             if (view != tab.View || Address.WebUri(core.Source) is not { } uri) return;

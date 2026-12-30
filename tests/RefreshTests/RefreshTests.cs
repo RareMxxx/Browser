@@ -15,6 +15,8 @@ internal sealed class RefreshTests : App
             !Path.GetFileName(folder).StartsWith("L1Refresh-") ||
             !Path.GetFullPath(folder).StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Run tests/RefreshTests/Run.ps1 with a dedicated temporary test profile");
+        Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            "--disable-background-networking --no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND, EXCLUDE 127.0.0.1\"");
         var app = new RefreshTests { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.InitializeComponent();
         return app.Run();
@@ -28,6 +30,7 @@ internal sealed class RefreshTests : App
             string file = Path.Combine(DataFolder, "refresh.json");
             var session = restart ? BrowserSession.Load(file) : new BrowserSession();
             var state = session.Tabs.Single();
+            session.GoogleSearchSuggestions = false;
             using var server = new Loopback(restart ? new Uri(state.Urls[0]).Port : 0);
             if (!restart)
             {
@@ -36,17 +39,34 @@ internal sealed class RefreshTests : App
                 state.Urls[0] = server.Origin + "/a";
                 state.Sanitize();
             }
-            using var workspace = new Workspace(state, () => { }, (_, _) => { }, session, new BrowserLibrary());
+            var workspace = new Workspace(state, () => { }, (_, _) => { }, session, new BrowserLibrary());
             var pane = workspace.Panes.First();
             var host = new Window
             {
                 Width = 560, Height = 360, Left = -10000, Top = -10000,
                 ShowActivated = false, ShowInTaskbar = false, Content = workspace
             };
-            host.Show();
-            if (restart) await pane.RestartTest(server);
-            else await pane.NavigationTest(server, file, host);
-            host.Close();
+            var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            try
+            {
+                host.Show();
+                if (restart) await pane.RestartTest(server);
+                else
+                {
+                    await pane.NavigationTest(server, file, host);
+                    pane.Core!.Environment.BrowserProcessExited += (_, _) => exited.TrySetResult();
+                }
+            }
+            finally
+            {
+                workspace.Dispose();
+                host.Close();
+            }
+            if (!restart)
+            {
+                await exited.Task.WaitAsync(TimeSpan.FromSeconds(25));
+                Console.WriteLine("PASS WebView2 browser exited before restart");
+            }
             Shutdown(0);
         }
         catch (Exception ex)

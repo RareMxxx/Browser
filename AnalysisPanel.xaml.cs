@@ -26,6 +26,7 @@ internal partial class AnalysisPanel : UserControl
     private readonly AnalysisConnection _connection = new(App.DataFolder);
     private readonly AnalysisHistory _history = new(App.DataFolder);
     private CancellationTokenSource? _operation;
+    private CancellationTokenSource? _capture;
     private BrowserPane? _target;
     private bool _loadedKey, _closed;
     internal bool Busy => _operation != null;
@@ -34,26 +35,29 @@ internal partial class AnalysisPanel : UserControl
     internal Action<BrowserPane>? SelectSource { get; set; }
     internal Action? SyncSource { get; set; }
     internal event Action? CloseRequested;
+    internal event Action? FloatRequested;
     internal event Action<BrowserPane>? RevealRequested;
+
+    internal void SetFloating(bool value)
+    {
+        FloatButton.ToolTip = value ? "Пристыковать панель к браузеру" : "Открепить панель в отдельное окно";
+        FloatIcon.Data = Geometry.Parse(value
+            ? "M1,1 H15 V14 H1 Z M10,1 V14 M4,7.5 H8 M6,5.5 L8,7.5 6,9.5"
+            : "M7,3 H1 V15 H13 V9 M7,9 L15,1 M9,1 H15 V7");
+    }
+
+    private void Float_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_closed) FloatRequested?.Invoke();
+    }
 
     public AnalysisPanel()
     {
         InitializeComponent();
         _chats.Add(_chat);
         BindSettings();
-        Prompt.TextChanged += (_, _) =>
-        {
-            Hint.Visibility = Prompt.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (Prompt.Text.Length != 0) BindDraft();
-        };
-        SizeChanged += (_, _) =>
-        {
-            bool compact = ActualHeight < 500;
-            Presets.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-            Prompt.Height = compact ? 40 : 65;
-            Disclosure.MaxHeight = compact ? 20 : 60;
-            Disclosure.TextTrimming = TextTrimming.CharacterEllipsis;
-        };
+        SetFloating(false);
+        BindComposer();
         Refresh();
     }
 
@@ -78,8 +82,8 @@ internal partial class AnalysisPanel : UserControl
 
     internal void FocusQuestion()
     {
-        Prompt.Focus();
-        Keyboard.Focus(Prompt);
+        if (!_closed && Prompt.IsVisible && Window.GetWindow(this)?.IsActive == true)
+            Prompt.Focus();
     }
 
     private void PickSource(object sender, RoutedEventArgs e)
@@ -109,11 +113,9 @@ internal partial class AnalysisPanel : UserControl
             Clear.IsEnabled = Fields.IsEnabled = Back.IsEnabled = Apply.IsEnabled = !Busy;
         NewChat.IsEnabled = Chats.IsEnabled = !Busy || _running != null;
         Keep.IsEnabled = !_historyUnavailable && !_saving && !_restoring && !Busy;
-        Send.IsEnabled = !_restoring || Busy;
         Retry.IsEnabled = !Busy && _chat.Turns.Count > 0;
         Test.Content = Busy ? "Стоп" : "Проверить";
-        Send.Content = Busy ? (_running != null && _running.Chat != _chat ? "Стоп в чате" : "Стоп") :
-            _connection.Connected ? "Отправить" : "Настроить API";
+        RefreshComposer();
         ChatName.Text = Title(_chat);
         ConnectionName.Text = _connection.Connected ? _connection.Model : "Свой API";
         string host = new Uri(_connection.Settings.Address).IdnHost;
@@ -203,19 +205,26 @@ internal partial class AnalysisPanel : UserControl
         SetPreview(true);
     }
 
+    // Hiding the chat abandons a pending attachment, but never stops a model response.
+    internal void CancelCapture() => _capture?.Cancel();
+
     internal async void Prepare(BrowserPane? pane, bool region, bool selection = false)
     {
         if (Busy || _closed) return;
         if (!_loadedKey) Open();
-        if (region && !_connection.SupportsImages)
+        // Settings can still be open inside a hidden host. Keep all unapplied fields intact.
+        bool editing = Settings.Visibility == Visibility.Visible;
+        if (editing || region && !_connection.SupportsImages)
         {
             if (pane != null && !IsVisible) RevealRequested?.Invoke(pane);
-            ShowMessage(TextOnly);
+            ShowMessage(editing ? "Примените настройки или нажмите «Назад», затем повторите захват." : TextOnly);
             return;
         }
-        using var operation = _operation = new CancellationTokenSource();
+        using var operation = _capture = _operation = new CancellationTokenSource();
         var ct = operation.Token;
-        HideSettings();
+        var host = Window.GetWindow(this);
+        var focus = Keyboard.FocusedElement;
+        bool reveal = !IsVisible;
         ShowMessage(region ? "Готовлю снимок…" : "Читаю текст…");
         Refresh();
         try
@@ -247,11 +256,12 @@ internal partial class AnalysisPanel : UserControl
 
             ct.ThrowIfCancellationRequested();
             ShowMessage();
-            if (!IsVisible) RevealRequested?.Invoke(pane);
+            if (reveal && !IsVisible) RevealRequested?.Invoke(pane);
             string kind = selection ? "Выделение" : region ? "Область" : "Страница";
             Display(new($"{kind} · {label} · {time:HH:mm:ss}", region ? null : page.Text, image, page.Truncated));
             Body.ScrollToEnd();
-            FocusQuestion();
+            if (Window.GetWindow(this) == host && (Keyboard.FocusedElement == focus || Keyboard.FocusedElement == null))
+                FocusQuestion();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -261,10 +271,14 @@ internal partial class AnalysisPanel : UserControl
             or ArgumentException or IOException or OverflowException)
         {
             if (ct.IsCancellationRequested) return;
-            if (pane != null && !IsVisible) RevealRequested?.Invoke(pane);
+            if (reveal && pane != null && !IsVisible) RevealRequested?.Invoke(pane);
             ShowMessage(ex is InvalidOperationException ? ex.Message : "Не удалось подготовить материал. Попробуйте ещё раз.");
         }
-        finally { End(operation); }
+        finally
+        {
+            _capture = null;
+            End(operation);
+        }
     }
 
     private static BitmapSource ScaleForAnalysis(BitmapSource cropped)
@@ -318,23 +332,19 @@ internal partial class AnalysisPanel : UserControl
     private void QuickPrompt(object sender, RoutedEventArgs e)
     {
         Prompt.Text = (string)((Button)sender).Tag;
-        Prompt.Focus();
+        FocusQuestion();
         Prompt.SelectAll();
     }
 
     private void KeyPressed(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.Escape && !_composing)
         {
             e.Handled = true;
-            if (Busy) _operation!.Cancel();
+            if (e.IsRepeat) return;
+            if (Busy) StopOperation();
             else if (Settings.IsVisible) HideSettings();
             else CloseRequested?.Invoke();
-        }
-        else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control && Prompt.IsKeyboardFocused)
-        {
-            e.Handled = true;
-            if (!e.IsRepeat && !Busy) SendQuestion(false);
         }
     }
 }

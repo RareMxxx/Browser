@@ -53,6 +53,15 @@ $previous = Join-Path $installed 'L1Browser.exe'
 if ((Get-FileHash -LiteralPath $previous).Hash -ne 'e23153c535ea5babccb60b2eae373886817eba78c5c70c3e7d8959604311ef3f') {
     throw 'Baseline EXE mismatch'
 }
+$previousMsi = Join-Path $env:RUNNER_TEMP 'L1Browser-1.4.0.msi'
+Invoke-WebRequest -Uri 'https://github.com/RareMxxx/Browser/releases/download/v1.4.0/L1Browser-x64.msi' -OutFile $previousMsi -MaximumRetryCount 3
+if ((Get-FileHash -LiteralPath $previousMsi).Hash -ne 'B6691F647E883B5C7040CB5E806913D47AD0B428D305B8D7F411F2B0059AE7B9') {
+    throw 'Unexpected 1.4.0 MSI'
+}
+Install-TestPackage $previousMsi '1.4.0'
+if ((Get-FileHash -LiteralPath $previous).Hash -ne 'BDA6941748166D1EB232925722BAC2A87EAC712EEE960D19A5E650CC8A2494B7') {
+    throw 'Unexpected 1.4.0 EXE'
+}
 # The updater exercises copies in its own temporary directory, including replacement during use.
 dotnet run --project (Join-Path $PSScriptRoot 'UpdateTests') -c Release --no-build -- --transition-running $previous $Output
 if ($LASTEXITCODE) { throw 'EXE or portable transition failed' }
@@ -60,7 +69,11 @@ New-Item -ItemType Directory -Path $data | Out-Null
 $session = Join-Path $data 'session.json'
 Set-Content -LiteralPath $session -Value '{"Tabs":[{"Name":"Before upgrade"}],"HideAddresses":true}'
 $sessionHash = (Get-FileHash -LiteralPath $session).Hash
+$notebook = Join-Path $data 'notebook.json'
+Set-Content -LiteralPath $notebook -Value '{"Entries":[{"Text":"Draft before upgrade"}]}'
+$notebookHash = (Get-FileHash -LiteralPath $notebook).Hash
 Install-TestPackage (Join-Path $Output 'L1Browser-x64.msi') $expected
 if ((Get-FileHash -LiteralPath $session).Hash -ne $sessionHash) { throw 'User data changed during upgrade' }
+if ((Get-FileHash -LiteralPath $notebook).Hash -ne $notebookHash) { throw 'Notebook changed during upgrade' }
 if ((Get-FileHash -LiteralPath (Join-Path $installed 'L1Browser.exe')).Hash -ne $hash) { throw 'MSI EXE mismatch' }
-Write-Output "Verified 1.3.1 -> $expected MSI upgrade and session preservation"
+Write-Output "Verified 1.3.1 -> 1.4.0 -> $expected MSI upgrade and session preservation"

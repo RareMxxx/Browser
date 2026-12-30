@@ -1,5 +1,23 @@
 # L1 Browser
 
+## 1.5.0
+
+- Добавил отдельное окно ИИ. Чат можно закрепить поверх окон и вернуть в панель.
+- Добавил отображение Markdown по мере поступления ответа. В чате `Enter` отправляет вопрос, `Shift+Enter` добавляет строку.
+- Добавил в Блокнот локальную проверку орфографии по русскому и английскому словарям Windows. Левый щелчок открывает варианты, `Esc` закрывает их, `Ctrl+Z` отменяет замену.
+- На сайтах добавил экспериментальные подсказки по левому щелчку для простых полей `textarea` и `input type="text"` основного документа.
+- Добавил в интерфейс Roboto ([SIL OFL 1.1](Assets/Fonts/OFL.txt)).
+- Добавил проверку доступности профиля для записи при запуске. Обычный профиль хранится отдельно от EXE. Portable по-прежнему использует `portable.flag` и папку `Data`.
+
+### English
+
+- Detach AI chat into a separate window, keep it on top or dock it again.
+- Markdown renders as answers stream in. In chat, `Enter` sends a question and `Shift+Enter` inserts a new line.
+- Added local notebook spell checking with the Russian and English Windows dictionaries. Left-click for suggestions, press `Esc` to dismiss them or `Ctrl+Z` to undo a replacement.
+- Added experimental left-click suggestions for plain `textarea` and `input type="text"` fields in the top-level web document.
+- Bundled Roboto for the interface ([SIL OFL 1.1](Assets/Fonts/OFL.txt)).
+- Added a profile write check at startup. The standard profile stays separate from the EXE. Portable still uses `portable.flag` and the `Data` folder.
+
 ## 1.4.0
 
 - В новом профиле и новых вкладках теперь открывается одна страница. Сетку можно выбрать вручную, сохранённые раскладки остались на месте.

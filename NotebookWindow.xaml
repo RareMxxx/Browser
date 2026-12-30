@@ -3,19 +3,19 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Блокнот · L1 Browser" Icon="Assets/L1.ico" WindowStyle="None" Topmost="True"
     WindowStartupLocation="CenterOwner" Width="780" Height="498" MinWidth="560" MinHeight="354"
-    Background="#121822" Foreground="#F1F6FA" FontFamily="Segoe UI" FontSize="13"
+    Background="#121822" Foreground="#F1F6FA" FontFamily="{DynamicResource UiFont}" FontSize="13"
     UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="46" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
   </WindowChrome.WindowChrome>
   <Border x:Name="Surface" BorderThickness="1" BorderBrush="#42525C" TextElement.Foreground="#F1F6FA"
-          TextElement.FontFamily="Segoe UI" TextElement.FontSize="13" UseLayoutRounding="True"
+          TextElement.FontFamily="{DynamicResource UiFont}" TextElement.FontSize="13" UseLayoutRounding="True"
           TextOptions.TextFormattingMode="Display" PreviewKeyDown="KeyPressed" SizeChanged="ResizeEditor">
     <Border.Resources>
     <FontFamily x:Key="Symbols">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <SolidColorBrush x:Key="Muted" Color="#A8B6C5"/>
     <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="Padding" Value="8,0"/>
       <Setter Property="Foreground" Value="{StaticResource Muted}"/>
@@ -265,6 +265,9 @@
                     </ControlTemplate>
                   </TextBox.Template>
                 </TextBox>
+                <Grid ClipToBounds="True" IsHitTestVisible="False">
+                  <Path x:Name="SpellingMarks" Stroke="#F59991" StrokeThickness="1.25" StrokeLineJoin="Round"/>
+                </Grid>
               </Grid>
             </DockPanel>
             <StackPanel x:Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -281,6 +284,12 @@
             </Grid>
           </DockPanel>
         </Border>
+        <Canvas x:Name="SpellingLayer" Grid.Column="2" ClipToBounds="True">
+          <Border x:Name="SpellingMenu" Visibility="Collapsed" Background="#19242F" CornerRadius="9" Padding="4"
+                  BorderBrush="#536D77" BorderThickness="1" WindowChrome.IsHitTestVisibleInChrome="True">
+            <StackPanel x:Name="SpellingChoices" Orientation="Horizontal"/>
+          </Border>
+        </Canvas>
       </Grid>
     </DockPanel>
   </Border>

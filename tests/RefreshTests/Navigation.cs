@@ -62,6 +62,8 @@ public partial class BrowserPane
         string root = server.Origin;
         var first = ActiveTab;
         await LoadedAt(first, root + "/a");
+        VerifyRuntime(first.Core!);
+        Check(!server.FirstSignedIn("GET /a"), "Clean test profile");
         ConfigureInDialog(15, RefreshMode.Primary);
         long due = first.RefreshDue;
         HideBar(true);
@@ -79,7 +81,11 @@ public partial class BrowserPane
         host.Content = Workspace;
         other.Close();
         Check(first.RefreshDue == due && first.Core.Source == root + "/b", "Live pane reparented between windows");
-        await ExpectGet(server, first, "/a", fullInterval: true);
+        var neighbor = Workspace.Panes.ElementAt(1);
+        neighbor.Navigate(root + "/editor");
+        await LoadedAt(neighbor.ActiveTab, root + "/editor");
+        await neighbor.CheckNeighbor(server, first, "/a", fullInterval: true);
+        neighbor.CloseInner();
         await LoadedAt(first, root + "/a");
         Check(Environment.TickCount64 >= due, "Actual 15-second primary timer");
 
@@ -137,8 +143,9 @@ public partial class BrowserPane
         CycleInner(1);
         SetSleeping(true);
         Check(second.RefreshDue == due && first.State.RefreshSeconds == 15, "Independent deadlines");
-        await ExpectGet(server, second, "/next");
+        await CheckNeighbor(server, second, "/next", fullInterval: false);
         SetSleeping(false);
+        await CheckPendingInput(server, second);
         Check(ActiveTab == first && Url == root + "/submitted", "Background refresh leaves selection intact");
 
         NewInner(root + "/close");
@@ -161,11 +168,18 @@ public partial class BrowserPane
         var second = _tabs[1];
         await LoadedAt(first, server.Origin + "/submitted");
         await LoadedAt(second, server.Origin + "/next");
+        VerifyRuntime(first.Core!);
+        Check(server.FirstSignedIn("GET /submitted") && server.FirstSignedIn("GET /next") &&
+            await first.Core!.ExecuteScriptAsync("!!document.getElementById('signed-in')") == "true",
+            "Persistent cookie accepted on first active and background GET after browser exit");
         Check(first.State is { RefreshSeconds: 15, RefreshMode: RefreshMode.Current, RefreshPaused: true,
             RefreshRemainingMs: > 0 and <= 3500 } && first.State.PrimaryUrl == server.Origin + "/landing?redirect=1" &&
             second.State is { RefreshSeconds: 30, RefreshMode: RefreshMode.Primary, RefreshRunning: true } &&
-            second.State.PrimaryUrl == server.Origin + "/next", "Restore in second process");
-        await ExpectGet(server, second, "/next");
+            second.State.PrimaryUrl == server.Origin + "/pending", "Restore in second process");
+        await ExpectGet(server, second, "/pending");
+        await LoadedAt(second, server.Origin + "/next");
+        Check(server.Count("GET /next") == 2 && server.FirstSignedIn("GET /pending") &&
+            second.State.PrimaryUrl == server.Origin + "/pending", "Restarted timer uses authenticated primary URL before redirect");
         Check(server.Count("POST /submitted") == 0 && server.Count("GET /submitted") == 1, "No POST on cold start");
         PauseOrResume();
         await Until(() => server.Count("GET /submitted") == 2, "Resume paused tab after restart", 5200);

@@ -127,8 +127,9 @@ public partial class MainWindow
         panel.Children.Add(new TextBlock { Text = includeSites ? "Название рабочего набора" : "Название раскладки", Margin = new Thickness(0, 0, 0, 8), FontSize = 14 });
         panel.Children.Add(input);
         var button = new Button { IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0),
-                                  MinWidth = 106, FontFamily = FontFamily, Foreground = (Brush)FindResource("Mint"),
+                                  MinWidth = 106, Foreground = (Brush)FindResource("Mint"),
                                   Background = new SolidColorBrush(Color.FromRgb(34, 53, 53)) };
+        button.SetResourceReference(Control.FontFamilyProperty, "UiFont");
         panel.Children.Add(button);
         var dialog = new Window
         {
@@ -136,6 +137,7 @@ public partial class MainWindow
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Content = panel,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground
         };
+        dialog.SetResourceReference(Control.FontFamilyProperty, "UiFont");
         LayoutPreset? Existing() => (includeSites ? _session.Worksets.Cast<LayoutPreset>() : _session.Layouts)
             .FirstOrDefault(p => p.Name.Equals(input.Text.Trim(), StringComparison.OrdinalIgnoreCase));
         void Update()
